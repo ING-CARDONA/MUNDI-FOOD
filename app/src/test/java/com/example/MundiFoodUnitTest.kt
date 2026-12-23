@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.core.data.AppUpdateManager
+import com.example.core.data.GitHubReleaseClient
 import com.example.core.model.AppReleaseInfo
 import com.example.core.model.DaySchedule
 import com.example.core.util.Formatters
@@ -115,5 +116,81 @@ class MundiFoodUnitTest {
         assertTrue(AppUpdateManager.isValidChecksumFormat(""))
         assertTrue(AppUpdateManager.isValidChecksumFormat("a".repeat(64)))
         assertFalse(AppUpdateManager.isValidChecksumFormat("xyz123"))
+    }
+
+    @Test
+    fun gitHubReleaseClient_normalizesAndRejectsUnsafeRepoSlugs() {
+        assertEquals("kraken/mundi-food", GitHubReleaseClient.normalizeRepoSlug("kraken/mundi-food").getOrNull())
+        assertEquals(
+            "kraken/mundi-food",
+            GitHubReleaseClient.normalizeRepoSlug("https://github.com/kraken/mundi-food.git/").getOrNull()
+        )
+        assertTrue(GitHubReleaseClient.normalizeRepoSlug("http://github.com/kraken/mundi-food").isFailure)
+        assertTrue(GitHubReleaseClient.normalizeRepoSlug("https://evil.com/kraken/mundi-food").isFailure)
+        assertTrue(GitHubReleaseClient.normalizeRepoSlug("kraken/../secret").isFailure)
+        assertTrue(GitHubReleaseClient.normalizeRepoSlug("https://github.com/kraken/mundi-food?foo=bar").isFailure)
+        assertTrue(GitHubReleaseClient.normalizeRepoSlug("solo-repo").isFailure)
+    }
+
+    @Test
+    fun gitHubReleaseClient_parsesLatestManifestAndRejectsInsecureUrls() {
+        val validSha = "0123456789abcdef".repeat(4)
+        val manifest = """
+            {
+              "versionCode": 112,
+              "versionName": "1.0.12",
+              "apkUrl": "https://github.com/kraken/mundi-food/releases/download/v1.0.12/mundi-food-v1.0.12.apk",
+              "releaseNotes": "Mejoras de estabilidad",
+              "sha256": "$validSha",
+              "forceUpdate": false
+            }
+        """.trimIndent()
+
+        val parsed = GitHubReleaseClient.parseLatestManifestJson(manifest, "kraken/mundi-food").getOrThrow()
+        assertEquals(112L, parsed.latestVersionCode)
+        assertEquals("1.0.12", parsed.latestVersionName)
+        assertEquals("github_kraken/mundi-food", parsed.id)
+        assertEquals(validSha, parsed.sha256Checksum)
+
+        val insecureManifest = manifest.replace("https://", "http://")
+        assertTrue(GitHubReleaseClient.parseLatestManifestJson(insecureManifest, "kraken/mundi-food").isFailure)
+
+        val badShaManifest = manifest.replace(validSha, "not-a-sha")
+        assertTrue(GitHubReleaseClient.parseLatestManifestJson(badShaManifest, "kraken/mundi-food").isFailure)
+    }
+
+    @Test
+    fun gitHubReleaseClient_parsesReleaseFallbackWithApkAssetAndDigest() {
+        val validSha = "abcdef0123456789".repeat(4)
+        val releaseJson = """
+            {
+              "tag_name": "v1.0.15",
+              "name": "MUNDI FOOD v1.0.15",
+              "body": "versionCode: 115\nversionName: 1.0.15\n\n### Novedades\nActualización automática desde push.",
+              "assets": [
+                {
+                  "name": "mundi-food-v1.0.15.apk",
+                  "browser_download_url": "https://github.com/kraken/mundi-food/releases/download/v1.0.15/mundi-food-v1.0.15.apk",
+                  "digest": "sha256:$validSha"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val parsed = GitHubReleaseClient.parseReleaseJson(releaseJson, "kraken/mundi-food").getOrThrow()
+        assertEquals(115L, parsed.latestVersionCode)
+        assertEquals("1.0.15", parsed.latestVersionName)
+        assertEquals(validSha, parsed.sha256Checksum)
+        assertEquals("Actualización automática desde push.", parsed.releaseNotes)
+
+        val releaseWithoutApk = """
+            {
+              "tag_name": "v1.0.16",
+              "name": "Sin APK",
+              "body": "Notas",
+              "assets": []
+            }
+        """.trimIndent()
+        assertTrue(GitHubReleaseClient.parseReleaseJson(releaseWithoutApk, "kraken/mundi-food").isFailure)
     }
 }

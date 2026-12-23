@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
 import com.example.core.data.AppUpdateDownloadState
 import com.example.core.data.AppUpdateManager
+import com.example.core.data.GitHubReleaseClient
 import com.example.core.data.LiveMapPlace
 import com.example.core.data.LocationHelper
 import com.example.core.data.MundiFirestoreRepository
@@ -144,7 +145,23 @@ class MundiMainViewModel(
     val appRelease: StateFlow<AppReleaseInfo?> = repository.observeAppRelease(currentUserId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), null)
 
-    val isUpdateAvailable: StateFlow<Boolean> = appRelease
+    val githubUpdateRepo: StateFlow<String> = prefs.githubUpdateRepo
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), "")
+
+    private val _githubLatestRelease = MutableStateFlow<AppReleaseInfo?>(null)
+
+    private val _isFetchingGithubAdmin = MutableStateFlow(false)
+    val isFetchingGithubAdmin: StateFlow<Boolean> = _isFetchingGithubAdmin.asStateFlow()
+
+    // Combines real-time Firestore releases and GitHub Releases, selecting the highest versionCode
+    val effectiveRelease: StateFlow<AppReleaseInfo?> = combine(
+        appRelease,
+        _githubLatestRelease
+    ) { firestoreRel, githubRel ->
+        selectPreferredRelease(firestoreRel, githubRel)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), null)
+
+    val isUpdateAvailable: StateFlow<Boolean> = effectiveRelease
         .map { AppUpdateManager.isUpdateAvailable(it, currentVersionCode) }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), false)
@@ -459,6 +476,15 @@ class MundiMainViewModel(
                         )
                     }
                 )
+            }
+        }
+        viewModelScope.launch {
+            prefs.githubUpdateRepo.distinctUntilChanged().collect { repo ->
+                if (repo.isNotBlank()) {
+                    checkGithubReleaseSilently(repo)
+                } else {
+                    _githubLatestRelease.value = null
+                }
             }
         }
         refreshLocation()
@@ -871,29 +897,132 @@ class MundiMainViewModel(
     }
 
     // --- IN-APP OTA UPDATE ACTIONS ---
-    fun checkForAppUpdate(manual: Boolean = true) {
+    private fun selectPreferredRelease(
+        firestoreRelease: AppReleaseInfo?,
+        githubRelease: AppReleaseInfo?
+    ): AppReleaseInfo? = when {
+        firestoreRelease == null -> githubRelease
+        githubRelease == null -> firestoreRelease
+        githubRelease.latestVersionCode > firestoreRelease.latestVersionCode -> githubRelease
+        else -> firestoreRelease
+    }
+
+    private suspend fun checkGithubReleaseSilently(repoSlug: String) {
+        GitHubReleaseClient.fetchLatestRelease(repoSlug)
+            .onSuccess { rel ->
+                _githubLatestRelease.value = rel
+            }
+    }
+
+    fun saveGithubUpdateRepo(
+        input: String,
+        onResult: (Result<String>) -> Unit = {}
+    ) {
+        val trimmed = input.trim()
+        if (trimmed.isEmpty()) {
+            viewModelScope.launch {
+                prefs.saveGithubUpdateRepo("")
+                _githubLatestRelease.value = null
+                _snackbarMessages.tryEmit("Repositorio de GitHub desvinculado.")
+                onResult(Result.success(""))
+            }
+            return
+        }
+
+        val normalizedResult = GitHubReleaseClient.normalizeRepoSlug(trimmed)
+        normalizedResult.fold(
+            onSuccess = { slug ->
+                viewModelScope.launch {
+                    prefs.saveGithubUpdateRepo(slug)
+                    _snackbarMessages.tryEmit("Repositorio vinculado: $slug")
+                    onResult(Result.success(slug))
+                    checkForAppUpdate(manual = true, repoOverride = slug)
+                }
+            },
+            onFailure = { err ->
+                onResult(Result.failure(err))
+            }
+        )
+    }
+
+    fun fetchGithubReleaseForAdmin(
+        repoInput: String,
+        onLoaded: (AppReleaseInfo) -> Unit
+    ) {
+        if (_isFetchingGithubAdmin.value) return
+        val normalized = GitHubReleaseClient.normalizeRepoSlug(repoInput)
+        val slug = normalized.getOrElse { err ->
+            _snackbarMessages.tryEmit(err.localizedMessage ?: "Repositorio de GitHub inválido.")
+            return
+        }
+        viewModelScope.launch {
+            _isFetchingGithubAdmin.value = true
+            val result = GitHubReleaseClient.fetchLatestRelease(slug)
+            _isFetchingGithubAdmin.value = false
+            result.fold(
+                onSuccess = { release ->
+                    _githubLatestRelease.value = release
+                    if (githubUpdateRepo.value != slug) {
+                        prefs.saveGithubUpdateRepo(slug)
+                    }
+                    _snackbarMessages.tryEmit("Release v${release.latestVersionName} cargado desde GitHub")
+                    onLoaded(release)
+                },
+                onFailure = { err ->
+                    _snackbarMessages.tryEmit(err.localizedMessage ?: "No se pudo leer el release de GitHub.")
+                }
+            )
+        }
+    }
+
+    fun checkForAppUpdate(manual: Boolean = true, repoOverride: String? = null) {
         if (_isCheckingUpdate.value) return
         viewModelScope.launch {
             _isCheckingUpdate.value = true
-            val result = repository.fetchAppReleaseOnce()
+            val firestoreResult = repository.fetchAppReleaseOnce()
+            val repoSlug = (repoOverride ?: githubUpdateRepo.value).trim()
+            val githubResult = if (repoSlug.isNotEmpty()) {
+                GitHubReleaseClient.fetchLatestRelease(repoSlug)
+            } else {
+                null
+            }
             _isCheckingUpdate.value = false
-            result.fold(
-                onSuccess = { release ->
-                    if (AppUpdateManager.isUpdateAvailable(release, currentVersionCode) && release != null) {
-                        _dismissedUpdateVersionCode.value = null
-                        if (manual) {
-                            _snackbarMessages.tryEmit("Nueva versión disponible: v${release.latestVersionName}")
-                        }
-                    } else if (manual) {
-                        _snackbarMessages.tryEmit("Tienes la última versión instalada (v$currentVersionName)")
-                    }
-                },
-                onFailure = { error ->
+
+            val firestoreRel = firestoreResult.getOrNull()
+            val githubRel = githubResult?.getOrNull()
+            if (githubResult != null && githubRel != null) {
+                _githubLatestRelease.value = githubRel
+            }
+
+            val bestRelease = selectPreferredRelease(firestoreRel, githubRel)
+            when {
+                AppUpdateManager.isUpdateAvailable(bestRelease, currentVersionCode) && bestRelease != null -> {
+                    _dismissedUpdateVersionCode.value = null
                     if (manual) {
-                        _snackbarMessages.tryEmit(friendlyFirestoreErrorMessage(error))
+                        val origin = if (bestRelease.id.startsWith("github_")) "GitHub" else "el servidor"
+                        _snackbarMessages.tryEmit("Nueva versión desde $origin: v${bestRelease.latestVersionName}")
                     }
                 }
-            )
+                firestoreResult.isFailure && (githubResult == null || githubResult.isFailure) -> {
+                    if (manual) {
+                        val err = githubResult?.exceptionOrNull() ?: firestoreResult.exceptionOrNull()
+                        val msg = if (githubResult?.isFailure == true) {
+                            githubResult.exceptionOrNull()?.localizedMessage ?: "No se pudo consultar GitHub Releases."
+                        } else {
+                            err?.let { friendlyFirestoreErrorMessage(it) } ?: "No se pudo comprobar actualizaciones."
+                        }
+                        _snackbarMessages.tryEmit(msg)
+                    }
+                }
+                manual && githubResult?.isFailure == true -> {
+                    _snackbarMessages.tryEmit(
+                        githubResult.exceptionOrNull()?.localizedMessage ?: "No se pudo consultar GitHub Releases."
+                    )
+                }
+                manual -> {
+                    _snackbarMessages.tryEmit("Tienes la última versión instalada (v$currentVersionName)")
+                }
+            }
         }
     }
 

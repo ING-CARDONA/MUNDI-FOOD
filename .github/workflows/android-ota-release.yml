@@ -1,0 +1,142 @@
+name: Android OTA Release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "app/**"
+      - "gradle/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+  workflow_dispatch:
+    inputs:
+      release_notes:
+        description: "Notas de la versión (opcional)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish-ota:
+    name: Build APK and Publish GitHub Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compute versionCode and versionName
+        id: version
+        run: |
+          # Monotonic versionCode so every push produces an upgradeable APK
+          VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
+          TAG="v${VERSION_NAME}"
+          echo "code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Ensure debug keystore exists for consistent updates
+        run: |
+          # For production in-place upgrades across machines, store your Base64 keystore
+          # in GitHub Secret ANDROID_DEBUG_KEYSTORE_BASE64 (optional).
+          if [ -n "${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}" | base64 -d > debug.keystore
+          elif [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=MUNDI FOOD,O=KRAKEN INDUSTRIES,C=CO"
+          fi
+
+      - name: Build Android APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug \
+            -PappVersionCode="${{ steps.version.outputs.code }}" \
+            -PappVersionName="${{ steps.version.outputs.name }}" \
+            --no-daemon
+
+      - name: Prepare APK, SHA-256 checksum, and latest.json
+        id: artifact
+        run: |
+          APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK_SRC" ]; then
+            echo "APK no encontrado en $APK_SRC"
+            exit 1
+          fi
+
+          mkdir -p dist
+          APK_NAME="mundi-food-v${{ steps.version.outputs.name }}.apk"
+          cp "$APK_SRC" "dist/${APK_NAME}"
+
+          SHA256=$(sha256sum "dist/${APK_NAME}" | awk '{print $1}')
+          COMMIT_MSG=$(git log -1 --pretty=%B | head -n 5 | sed 's/"/\\"/g' | tr '\n' ' ')
+          INPUT_NOTES="${{ inputs.release_notes }}"
+          NOTES="${INPUT_NOTES:-$COMMIT_MSG}"
+          if [ -z "$NOTES" ]; then
+            NOTES="Actualización automática desde GitHub (${{ steps.version.outputs.tag }})."
+          fi
+
+          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${{ steps.version.outputs.tag }}/${APK_NAME}"
+
+          VERSION_CODE="${{ steps.version.outputs.code }}" \
+          VERSION_NAME="${{ steps.version.outputs.name }}" \
+          APK_URL="${DOWNLOAD_URL}" \
+          RELEASE_NOTES="${NOTES}" \
+          APK_SHA256="${SHA256}" \
+          python3 - <<'PY'
+          import json, os
+          payload = {
+              "versionCode": int(os.environ["VERSION_CODE"]),
+              "versionName": os.environ["VERSION_NAME"],
+              "apkUrl": os.environ["APK_URL"],
+              "releaseNotes": os.environ["RELEASE_NOTES"].strip(),
+              "sha256": os.environ["APK_SHA256"].strip(),
+              "forceUpdate": False,
+          }
+          with open("dist/latest.json", "w", encoding="utf-8") as f:
+              json.dump(payload, f, ensure_ascii=False, indent=2)
+          PY
+
+          cat > dist/release-notes.md <<EOF
+          versionCode: ${{ steps.version.outputs.code }}
+          versionName: ${{ steps.version.outputs.name }}
+          sha256: ${SHA256}
+
+          ### Novedades
+          ${NOTES}
+          EOF
+
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: MUNDI FOOD v${{ steps.version.outputs.name }}
+          body_path: dist/release-notes.md
+          draft: false
+          prerelease: false
+          files: |
+            dist/${{ steps.artifact.outputs.apk_name }}
+            dist/latest.json

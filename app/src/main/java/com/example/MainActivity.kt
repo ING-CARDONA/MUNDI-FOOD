@@ -416,7 +416,7 @@ fun MundiAppShell(
         }
     }
 
-    val appRelease by viewModel.appRelease.collectAsStateWithLifecycle()
+    val appRelease by viewModel.effectiveRelease.collectAsStateWithLifecycle()
     val isUpdateAvailable by viewModel.isUpdateAvailable.collectAsStateWithLifecycle()
     val updateDownloadState by viewModel.updateDownloadState.collectAsStateWithLifecycle()
     val dismissedUpdateVersionCode by viewModel.dismissedUpdateVersionCode.collectAsStateWithLifecycle()

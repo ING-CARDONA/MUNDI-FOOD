@@ -16,20 +16,26 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AddBusiness
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,7 +60,10 @@ fun AdminScreen(
 ) {
     val reservationsState by viewModel.reservationsState.collectAsStateWithLifecycle()
     val currentRelease by viewModel.appRelease.collectAsStateWithLifecycle()
+    val savedGithubRepo by viewModel.githubUpdateRepo.collectAsStateWithLifecycle()
+    val isFetchingGithub by viewModel.isFetchingGithubAdmin.collectAsStateWithLifecycle()
 
+    var githubRepoInput by remember { mutableStateOf("") }
     var releaseCodeText by remember { mutableStateOf((viewModel.currentVersionCode + 1).toString()) }
     var releaseVersionName by remember { mutableStateOf("") }
     var releaseApkUrl by remember { mutableStateOf("") }
@@ -62,6 +71,12 @@ fun AdminScreen(
     var releaseSha256 by remember { mutableStateOf("") }
     var releaseForceUpdate by remember { mutableStateOf(false) }
     var releaseFormError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(savedGithubRepo) {
+        if (githubRepoInput.isBlank() && savedGithubRepo.isNotBlank()) {
+            githubRepoInput = savedGithubRepo
+        }
+    }
 
     LaunchedEffect(currentRelease) {
         currentRelease?.let { rel ->
@@ -133,10 +148,50 @@ fun AdminScreen(
                     ) {
                         Text("Publicar actualización de la app (OTA)", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            text = "Versión actual instalada: v${viewModel.currentVersionName} (${viewModel.currentVersionCode}). Al publicar aquí, todos los dispositivos recibirán el aviso en vivo sin conectar USB.",
+                            text = "Versión actual instalada: v${viewModel.currentVersionName} (${viewModel.currentVersionCode}). Puedes cargar el último APK desde GitHub Releases o publicar manualmente para todos los dispositivos.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+
+                        OutlinedTextField(
+                            value = githubRepoInput,
+                            onValueChange = { if (it.length <= 160) githubRepoInput = it },
+                            label = { Text("Repositorio GitHub (usuario/repo)") },
+                            placeholder = { Text("miusuario/mundi-food") },
+                            leadingIcon = { Icon(Icons.Filled.Code, contentDescription = null) },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("admin_github_repo_input")
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                releaseFormError = null
+                                viewModel.fetchGithubReleaseForAdmin(githubRepoInput) { rel ->
+                                    releaseCodeText = rel.latestVersionCode.toString()
+                                    releaseVersionName = rel.latestVersionName
+                                    releaseApkUrl = rel.apkDownloadUrl
+                                    releaseNotes = rel.releaseNotes
+                                    releaseSha256 = rel.sha256Checksum.orEmpty()
+                                    releaseForceUpdate = rel.forceUpdate
+                                }
+                            },
+                            enabled = !isFetchingGithub && githubRepoInput.isNotBlank(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("admin_load_github_release_button")
+                        ) {
+                            if (isFetchingGithub) {
+                                CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                            } else {
+                                Icon(Icons.Filled.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Cargar última versión desde GitHub")
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(

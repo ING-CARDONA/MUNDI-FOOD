@@ -28,6 +28,7 @@ class PreferencesDataStore(private val context: Context) {
         val FILTER_TIME_WINDOW = stringPreferencesKey("filter_time_window")
         val FILTER_FEED_TAB = stringPreferencesKey("filter_feed_tab")
         val SEARCH_RADIUS_KM = intPreferencesKey("search_radius_km")
+        val GITHUB_UPDATE_REPO = stringPreferencesKey("github_update_repo")
     }
 
     val persistedFilters: Flow<SearchFilterState> = context.dataStore.data.map { prefs ->
@@ -48,6 +49,10 @@ class PreferencesDataStore(private val context: Context) {
 
     val searchRadiusKm: Flow<Int> = context.dataStore.data.map { prefs ->
         prefs[Keys.SEARCH_RADIUS_KM] ?: 15
+    }
+
+    val githubUpdateRepo: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[Keys.GITHUB_UPDATE_REPO].orEmpty()
     }
 
     suspend fun saveFilters(state: SearchFilterState) {
@@ -77,6 +82,14 @@ class PreferencesDataStore(private val context: Context) {
     suspend fun saveSearchRadiusKm(radiusKm: Int) {
         context.dataStore.edit { prefs ->
             prefs[Keys.SEARCH_RADIUS_KM] = radiusKm.coerceIn(1, 50)
+        }
+    }
+
+    suspend fun saveGithubUpdateRepo(repo: String) {
+        context.dataStore.edit { prefs ->
+            val clean = repo.trim()
+            if (clean.isEmpty()) prefs.remove(Keys.GITHUB_UPDATE_REPO)
+            else prefs[Keys.GITHUB_UPDATE_REPO] = clean
         }
     }
 

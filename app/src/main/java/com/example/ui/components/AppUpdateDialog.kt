@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
@@ -24,15 +25,21 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -79,6 +86,7 @@ fun AppUpdateDialog(
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
+                val originSuffix = if (release.id.startsWith("github_")) " · GitHub" else ""
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = if (release.forceUpdate) {
@@ -89,9 +97,9 @@ fun AppUpdateDialog(
                 ) {
                     Text(
                         text = if (release.forceUpdate) {
-                            "Actualización obligatoria · v${release.latestVersionName}"
+                            "Actualización obligatoria · v${release.latestVersionName}$originSuffix"
                         } else {
-                            "v$currentVersionName ($currentVersionCode) → v${release.latestVersionName} (${release.latestVersionCode})"
+                            "v$currentVersionName ($currentVersionCode) → v${release.latestVersionName} (${release.latestVersionCode})$originSuffix"
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = if (release.forceUpdate) {
@@ -306,11 +314,109 @@ fun ProfileUpdateCard(
     latestRelease: AppReleaseInfo?,
     isUpdateAvailable: Boolean,
     isChecking: Boolean,
+    githubRepo: String,
+    onSaveGithubRepo: (String, (Result<String>) -> Unit) -> Unit,
     onCheckUpdates: () -> Unit,
     onSyncAllLiveData: () -> Unit,
     onOpenUpdateDialog: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showRepoDialog by remember { mutableStateOf(false) }
+    var repoDraft by remember(githubRepo) { mutableStateOf(githubRepo) }
+    var repoError by remember { mutableStateOf<String?>(null) }
+
+    if (showRepoDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showRepoDialog = false
+                repoError = null
+            },
+            icon = {
+                Icon(
+                    imageVector = Icons.Filled.Code,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = { Text("Repositorio GitHub (OTA)") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Vincula tu repositorio público de GitHub. Cada push a main/master genera un APK y un release automático mediante GitHub Actions.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = repoDraft,
+                        onValueChange = {
+                            if (it.length <= 160) {
+                                repoDraft = it
+                                repoError = null
+                            }
+                        },
+                        label = { Text("usuario/repositorio o URL HTTPS") },
+                        placeholder = { Text("miusuario/mundi-food") },
+                        singleLine = true,
+                        isError = repoError != null,
+                        supportingText = repoError?.let { msg -> { Text(msg) } },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("profile_github_repo_input")
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onSaveGithubRepo(repoDraft) { result ->
+                            result.fold(
+                                onSuccess = {
+                                    repoError = null
+                                    showRepoDialog = false
+                                },
+                                onFailure = { err ->
+                                    repoError = err.localizedMessage ?: "Repositorio inválido."
+                                }
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("profile_save_github_repo_button")
+                ) {
+                    Text("Guardar")
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (githubRepo.isNotBlank()) {
+                        TextButton(
+                            onClick = {
+                                onSaveGithubRepo("") {
+                                    repoDraft = ""
+                                    repoError = null
+                                    showRepoDialog = false
+                                }
+                            },
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Text("Desvincular", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    TextButton(
+                        onClick = {
+                            showRepoDialog = false
+                            repoError = null
+                        },
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
+                        Text("Cancelar")
+                    }
+                }
+            }
+        )
+    }
+
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -385,8 +491,9 @@ fun ProfileUpdateCard(
             }
 
             if (isUpdateAvailable && latestRelease != null) {
+                val originLabel = if (latestRelease.id.startsWith("github_")) "Origen: GitHub Releases" else "Origen: Servidor KRAKEN"
                 Text(
-                    text = latestRelease.releaseNotes,
+                    text = "$originLabel · ${latestRelease.releaseNotes}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -407,10 +514,54 @@ fun ProfileUpdateCard(
                 }
             } else {
                 Text(
-                    text = "Las nuevas versiones y cambios de datos se detectan automáticamente sin conectar USB.",
+                    text = "Las nuevas versiones publicadas en GitHub o en el servidor se detectan automáticamente sin conectar USB.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Code,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column {
+                        Text(
+                            text = "Repositorio GitHub",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Text(
+                            text = githubRepo.ifBlank { "Sin configurar" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                TextButton(
+                    onClick = {
+                        repoDraft = githubRepo
+                        repoError = null
+                        showRepoDialog = true
+                    },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("profile_edit_github_repo_button")
+                ) {
+                    Text(if (githubRepo.isBlank()) "Vincular" else "Cambiar")
+                }
             }
 
             Row(
