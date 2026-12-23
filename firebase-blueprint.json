@@ -1,0 +1,291 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil del usuario, preferencias, y datos opcionales de cuenta Empresa en MUNDI FOOD.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID del usuario" },
+        "displayName": { "type": "string", "description": "Nombre para mostrar" },
+        "email": { "type": "string", "description": "Correo electrónico del usuario" },
+        "photoUrl": { "type": "string", "description": "URL opcional de foto de perfil" },
+        "phone": { "type": "string", "description": "Teléfono opcional de contacto" },
+        "city": { "type": "string", "description": "Ciudad principal en Colombia" },
+        "bio": { "type": "string", "description": "Preferencias gastronómicas personales" },
+        "preferredRadiusKm": { "type": "integer", "description": "Radio de búsqueda configurable en kilómetros (1-50)" },
+        "favoriteCategories": { "type": "array", "description": "Lista acotada de categorías gastronómicas favoritas" },
+        "notificationsReservations": { "type": "boolean", "description": "Notificaciones sobre cambios de reservas" },
+        "notificationsPromotions": { "type": "boolean", "description": "Notificaciones de promociones y ofertas" },
+        "notificationsNews": { "type": "boolean", "description": "Notificaciones de novedades y nuevos lugares" },
+        "role": { "type": "string", "enum": ["user", "admin"], "description": "Rol de acceso del usuario" },
+        "accountType": { "type": "string", "enum": ["personal", "empresa"], "description": "Modalidad de cuenta: personal o empresa" },
+        "companyName": { "type": "string", "description": "Nombre comercial o razón social de la empresa" },
+        "companyNit": { "type": "string", "description": "NIT o identificación fiscal opcional en Colombia" },
+        "companyDescription": { "type": "string", "description": "Descripción breve del negocio o grupo gastronómico" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp() al crear" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp() al actualizar" }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "preferredRadiusKm",
+        "favoriteCategories",
+        "notificationsReservations",
+        "notificationsPromotions",
+        "notificationsNews",
+        "role",
+        "accountType",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FavoriteItem": {
+      "title": "FavoriteItem",
+      "description": "Establecimiento guardado en favoritos por el usuario.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "establishmentId": { "type": "string" },
+        "establishmentName": { "type": "string" },
+        "category": { "type": "string" },
+        "city": { "type": "string" },
+        "rating": { "type": "number" },
+        "coverImageUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "establishmentId", "establishmentName", "category", "city", "rating", "coverImageUrl", "createdAt"]
+    },
+    "Reservation": {
+      "title": "Reservation",
+      "description": "Solicitud de reserva del usuario con estado real controlado por el propietario del local o administración.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "establishmentId": { "type": "string" },
+        "establishmentOwnerId": { "type": "string" },
+        "establishmentName": { "type": "string" },
+        "establishmentPhone": { "type": "string" },
+        "establishmentWhatsapp": { "type": "string" },
+        "dateLabel": { "type": "string" },
+        "timeLabel": { "type": "string" },
+        "partySize": { "type": "integer" },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDIENTE", "CONFIRMADA", "RECHAZADA", "CANCELADA", "COMPLETADA"] },
+        "confirmationNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "establishmentId", "establishmentName", "establishmentPhone", "dateLabel", "timeLabel", "partySize", "status", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Reseña y calificación de un usuario sobre un establecimiento (1 por usuario y establecimiento).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userPhotoUrl": { "type": "string" },
+        "establishmentId": { "type": "string" },
+        "establishmentName": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "photoUri": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "establishmentId", "establishmentName", "rating", "comment", "createdAt", "updatedAt"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "Notificación privada del usuario para reservas, recordatorios, promociones y novedades.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string", "enum": ["RESERVA", "RECORDATORIO", "PROMOCION", "NOVEDAD", "ACTUALIZACION"] },
+        "relatedEstablishmentId": { "type": "string" },
+        "readFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "type", "readFlag", "createdAt", "updatedAt"]
+    },
+    "UserActivity": {
+      "title": "UserActivity",
+      "description": "Historial privado de búsquedas recientes y exploración para recomendaciones.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "kind": { "type": "string", "enum": ["SEARCH", "VIEW"] },
+        "queryText": { "type": "string" },
+        "establishmentId": { "type": "string" },
+        "category": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "kind", "createdAt", "updatedAt"]
+    },
+    "Establishment": {
+      "title": "Establishment",
+      "description": "Establecimiento gastronómico registrado en Firestore por usuarios Empresa o administración.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "companyName": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "cuisineType": { "type": "string" },
+        "address": { "type": "string" },
+        "neighborhood": { "type": "string" },
+        "city": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "phone": { "type": "string" },
+        "whatsapp": { "type": "string" },
+        "averagePriceCop": { "type": "integer" },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "integer" },
+        "supportsReservations": { "type": "boolean" },
+        "directIntegration": { "type": "boolean" },
+        "verifiedFlag": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "popularFlag": { "type": "boolean" },
+        "newFlag": { "type": "boolean" },
+        "coverImageUrl": { "type": "string" },
+        "schedule": { "type": "array" },
+        "menuItems": { "type": "array" },
+        "tags": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "description",
+        "category",
+        "cuisineType",
+        "address",
+        "neighborhood",
+        "city",
+        "latitude",
+        "longitude",
+        "phone",
+        "averagePriceCop",
+        "rating",
+        "reviewCount",
+        "supportsReservations",
+        "directIntegration",
+        "verifiedFlag",
+        "published",
+        "popularFlag",
+        "newFlag",
+        "coverImageUrl",
+        "schedule",
+        "menuItems",
+        "tags",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Promotion": {
+      "title": "Promotion",
+      "description": "Promoción u oferta activa publicada por el propietario Empresa de un establecimiento.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "establishmentId": { "type": "string" },
+        "establishmentName": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "discountBadge": { "type": "string" },
+        "validUntilLabel": { "type": "string" },
+        "conditions": { "type": "string" },
+        "promoPriceCop": { "type": "integer" },
+        "originalPriceCop": { "type": "integer" },
+        "imageUrl": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "establishmentId",
+        "establishmentName",
+        "title",
+        "description",
+        "discountBadge",
+        "validUntilLabel",
+        "conditions",
+        "imageUrl",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppRelease": {
+      "title": "AppRelease",
+      "description": "Metadatos de la última versión publicada de MUNDI FOOD para actualización dentro de la app (OTA).",
+      "type": "object",
+      "properties": {
+        "latestVersionCode": { "type": "integer", "description": "Código entero de versión Android (>= 1)" },
+        "latestVersionName": { "type": "string", "description": "Nombre legible de versión (ej. 1.1.0)" },
+        "apkDownloadUrl": { "type": "string", "description": "URL HTTPS directa del APK firmado (opcional si solo es aviso)" },
+        "releaseNotes": { "type": "string", "description": "Resumen de cambios y novedades de la versión" },
+        "forceUpdate": { "type": "boolean", "description": "Indica si la actualización es obligatoria" },
+        "sha256Checksum": { "type": "string", "description": "Hash SHA-256 hexadecimal opcional de 64 caracteres para verificar integridad del APK" },
+        "publishedBy": { "type": "string", "description": "UID del administrador que publicó la versión" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "latestVersionCode",
+        "latestVersionName",
+        "apkDownloadUrl",
+        "releaseNotes",
+        "forceUpdate",
+        "publishedBy",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfil privado, preferencias y datos de empresa del usuario."
+    },
+    "/users/{userId}/favorites/{establishmentId}": {
+      "schema": { "$ref": "#/entities/FavoriteItem" },
+      "description": "Establecimientos favoritos sincronizados del usuario."
+    },
+    "/users/{userId}/reservations/{reservationId}": {
+      "schema": { "$ref": "#/entities/Reservation" },
+      "description": "Solicitudes de reservas del usuario, gestionables por el dueño del establecimiento o admin."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "Notificaciones privadas del usuario."
+    },
+    "/users/{userId}/activity/{activityId}": {
+      "schema": { "$ref": "#/entities/UserActivity" },
+      "description": "Historial privado de búsquedas y exploraciones."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Reseñas públicas de establecimientos con ID determinista establishmentId_userId."
+    },
+    "/establishments/{establishmentId}": {
+      "schema": { "$ref": "#/entities/Establishment" },
+      "description": "Establecimientos gastronómicos registrados por empresas y administración."
+    },
+    "/promotions/{promotionId}": {
+      "schema": { "$ref": "#/entities/Promotion" },
+      "description": "Promociones y ofertas publicadas por usuarios Empresa para sus establecimientos."
+    },
+    "/app_config/release": {
+      "schema": { "$ref": "#/entities/AppRelease" },
+      "description": "Versión más reciente de MUNDI FOOD publicada por administración para actualización OTA."
+    }
+  }
+}

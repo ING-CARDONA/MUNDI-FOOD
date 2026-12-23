@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">MUNDI FOOD</string>
+    <string name="brand_parent">KRAKEN INDUSTRIES</string>
+    <string name="brand_tagline">Ecosistema gastronómico digital · Colombia</string>
+    <string name="nav_home">Inicio</string>
+    <string name="nav_maps">Maps</string>
+    <string name="nav_discover">Descubre</string>
+    <string name="nav_favorites">Favoritos</string>
+    <string name="nav_profile">Perfil</string>
+    <string name="auth_title">Bienvenido a MUNDI FOOD</string>
+    <string name="auth_subtitle">Descubre restaurantes, cafeterías, menús en COP, promociones y reservas reales en Colombia.</string>
+    <string name="auth_google_button">Continuar con Google</string>
+    <string name="search_placeholder">Buscar platos, lugares, categorías...</string>
+    <string name="empty_favorites_title">Aún no tienes favoritos</string>
+    <string name="empty_favorites_desc">Guarda tus restaurantes, cafeterías y panaderías favoritas para tenerlos siempre a la mano.</string>
+</resources>

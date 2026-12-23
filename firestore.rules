@@ -1,0 +1,528 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        ('email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true &&
+         'email' in request.auth.token &&
+         request.auth.token.email == 'joanb7011@gmail.com')
+      );
+    }
+
+    function isBusinessUser() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        'accountType' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountType == 'empresa';
+    }
+
+    // --- VALIDATION HELPERS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+             (!('city' in data) || (data.city is string && data.city.size() <= 80)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 300)) &&
+             data.preferredRadiusKm is int && data.preferredRadiusKm >= 1 && data.preferredRadiusKm <= 50 &&
+             data.favoriteCategories is list && data.favoriteCategories.size() <= 15 &&
+             (data.favoriteCategories.size() == 0 || data.favoriteCategories[0] is string) &&
+             data.notificationsReservations is bool &&
+             data.notificationsPromotions is bool &&
+             data.notificationsNews is bool &&
+             data.role in ['user', 'admin'] &&
+             (!('accountType' in data) || data.accountType in ['personal', 'empresa']) &&
+             (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 120)) &&
+             (!('companyNit' in data) || (data.companyNit is string && data.companyNit.size() <= 40)) &&
+             (!('companyDescription' in data) || (data.companyDescription is string && data.companyDescription.size() <= 400)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFavorite(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.establishmentId is string && isValidId(data.establishmentId) &&
+             data.establishmentName is string && data.establishmentName.size() >= 1 && data.establishmentName.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.city is string && data.city.size() >= 1 && data.city.size() <= 80 &&
+             data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+             data.coverImageUrl is string && data.coverImageUrl.size() <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidReservation(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.establishmentId is string && isValidId(data.establishmentId) &&
+             (!('establishmentOwnerId' in data) || (data.establishmentOwnerId is string && data.establishmentOwnerId.size() <= 128)) &&
+             data.establishmentName is string && data.establishmentName.size() >= 1 && data.establishmentName.size() <= 120 &&
+             data.establishmentPhone is string && data.establishmentPhone.size() >= 3 && data.establishmentPhone.size() <= 40 &&
+             (!('establishmentWhatsapp' in data) || (data.establishmentWhatsapp is string && data.establishmentWhatsapp.size() <= 40)) &&
+             data.dateLabel is string && data.dateLabel.size() >= 4 && data.dateLabel.size() <= 30 &&
+             data.timeLabel is string && data.timeLabel.size() >= 3 && data.timeLabel.size() <= 20 &&
+             data.partySize is int && data.partySize >= 1 && data.partySize <= 30 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+             data.status in ['PENDIENTE', 'CONFIRMADA', 'RECHAZADA', 'CANCELADA', 'COMPLETADA'] &&
+             (!('confirmationNote' in data) || (data.confirmationNote is string && data.confirmationNote.size() <= 300)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReview(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
+             (!('userPhotoUrl' in data) || (data.userPhotoUrl is string && data.userPhotoUrl.size() <= 500)) &&
+             data.establishmentId is string && isValidId(data.establishmentId) &&
+             data.establishmentName is string && data.establishmentName.size() >= 1 && data.establishmentName.size() <= 120 &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() >= 5 && data.comment.size() <= 600 &&
+             (!('photoUri' in data) || (data.photoUri is string && data.photoUri.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 400 &&
+             data.type in ['RESERVA', 'RECORDATORIO', 'PROMOCION', 'NOVEDAD', 'ACTUALIZACION'] &&
+             (!('relatedEstablishmentId' in data) || (data.relatedEstablishmentId is string && data.relatedEstablishmentId.size() <= 128)) &&
+             data.readFlag is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidActivity(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.kind in ['SEARCH', 'VIEW'] &&
+             (!('queryText' in data) || (data.queryText is string && data.queryText.size() <= 120)) &&
+             (!('establishmentId' in data) || (data.establishmentId is string && data.establishmentId.size() <= 128)) &&
+             (!('category' in data) || (data.category is string && data.category.size() <= 60)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEstablishment(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 120)) &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+             data.description is string && data.description.size() >= 5 && data.description.size() <= 800 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+             data.cuisineType is string && data.cuisineType.size() >= 2 && data.cuisineType.size() <= 60 &&
+             data.address is string && data.address.size() >= 3 && data.address.size() <= 160 &&
+             data.neighborhood is string && data.neighborhood.size() >= 2 && data.neighborhood.size() <= 80 &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+             data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+             data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+             data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 40 &&
+             (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 40)) &&
+             data.averagePriceCop is int && data.averagePriceCop >= 1000 && data.averagePriceCop <= 5000000 &&
+             data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+             data.reviewCount is int && data.reviewCount >= 0 && data.reviewCount <= 1000000 &&
+             data.supportsReservations is bool &&
+             data.directIntegration is bool &&
+             data.verifiedFlag is bool &&
+             data.published is bool &&
+             data.popularFlag is bool &&
+             data.newFlag is bool &&
+             data.coverImageUrl is string && data.coverImageUrl.size() <= 500 &&
+             data.schedule is list && data.schedule.size() <= 7 &&
+             data.menuItems is list && data.menuItems.size() <= 100 &&
+             data.tags is list && data.tags.size() <= 30 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPromotion(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.establishmentId is string && isValidId(data.establishmentId) &&
+             data.establishmentName is string && data.establishmentName.size() >= 2 && data.establishmentName.size() <= 120 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.description is string && data.description.size() >= 5 && data.description.size() <= 500 &&
+             data.discountBadge is string && data.discountBadge.size() >= 2 && data.discountBadge.size() <= 40 &&
+             data.validUntilLabel is string && data.validUntilLabel.size() >= 2 && data.validUntilLabel.size() <= 60 &&
+             data.conditions is string && data.conditions.size() >= 2 && data.conditions.size() <= 300 &&
+             (!('promoPriceCop' in data) || (data.promoPriceCop is int && data.promoPriceCop >= 500 && data.promoPriceCop <= 5000000)) &&
+             (!('originalPriceCop' in data) || (data.originalPriceCop is int && data.originalPriceCop >= 500 && data.originalPriceCop <= 5000000)) &&
+             data.imageUrl is string && data.imageUrl.size() <= 500 &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAppRelease(data) {
+      return data.latestVersionCode is int && data.latestVersionCode >= 1 && data.latestVersionCode <= 1000000 &&
+             data.latestVersionName is string && data.latestVersionName.size() >= 1 && data.latestVersionName.size() <= 40 &&
+             data.apkDownloadUrl is string && data.apkDownloadUrl.size() <= 500 &&
+             (data.apkDownloadUrl.size() == 0 || data.apkDownloadUrl.matches('^https://.*')) &&
+             data.releaseNotes is string && data.releaseNotes.size() >= 1 && data.releaseNotes.size() <= 1000 &&
+             data.forceUpdate is bool &&
+             (!('sha256Checksum' in data) || (data.sha256Checksum is string && data.sha256Checksum.size() == 64 && data.sha256Checksum.matches('^[a-fA-F0-9]{64}$'))) &&
+             data.publishedBy is string && data.publishedBy.size() >= 1 && data.publishedBy.size() <= 128 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTION RULES ---
+    match /admins/{adminUid} {
+      allow get: if isOwner(adminUid) || isAdmin();
+      allow list, write: if false;
+    }
+
+    match /users/{userId} {
+      allow get, list: if isOwner(userId) || isAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().role == 'user' &&
+                       incoming().accountType in ['personal', 'empresa'] &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'email', 'preferredRadiusKm',
+                         'favoriteCategories', 'notificationsReservations',
+                         'notificationsPromotions', 'notificationsNews', 'role',
+                         'accountType', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'photoUrl', 'phone',
+                         'city', 'bio', 'preferredRadiusKm', 'favoriteCategories',
+                         'notificationsReservations', 'notificationsPromotions',
+                         'notificationsNews', 'role', 'accountType', 'companyName',
+                         'companyNit', 'companyDescription', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if (isOwner(userId) || isAdmin()) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (isAdmin() || incoming().role == existing().role) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'photoUrl', 'phone', 'city', 'bio',
+                         'preferredRadiusKm', 'favoriteCategories',
+                         'notificationsReservations', 'notificationsPromotions',
+                         'notificationsNews', 'accountType', 'companyName',
+                         'companyNit', 'companyDescription', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId);
+
+      // Favorites subcollection (strict owner privacy)
+      match /favorites/{establishmentId} {
+        allow get: if isOwner(userId) && isValidId(establishmentId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(establishmentId) &&
+                         incoming().establishmentId == establishmentId &&
+                         incoming().keys().hasAll([
+                           'userId', 'establishmentId', 'establishmentName',
+                           'category', 'city', 'rating', 'coverImageUrl', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'establishmentId', 'establishmentName',
+                           'category', 'city', 'rating', 'coverImageUrl', 'createdAt'
+                         ]) &&
+                         isValidFavorite(incoming());
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(establishmentId);
+      }
+
+      // Reservations subcollection (owner + establishment owner + admin)
+      match /reservations/{reservationId} {
+        allow get: if (
+          isOwner(userId) ||
+          isAdmin() ||
+          (isSignedIn() && 'establishmentOwnerId' in existing() && existing().establishmentOwnerId == request.auth.uid)
+        ) && isValidId(reservationId);
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isOwner(userId) &&
+                         isValidId(reservationId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().status == 'PENDIENTE' &&
+                         incoming().keys().hasAll([
+                           'userId', 'establishmentId', 'establishmentName',
+                           'establishmentPhone', 'dateLabel', 'timeLabel',
+                           'partySize', 'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'establishmentId', 'establishmentOwnerId',
+                           'establishmentName', 'establishmentPhone', 'establishmentWhatsapp',
+                           'dateLabel', 'timeLabel', 'partySize', 'notes',
+                           'status', 'confirmationNote', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidReservation(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidId(reservationId) &&
+                         isValidReservation(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().establishmentId == existing().establishmentId &&
+                         incoming().createdAt == existing().createdAt && (
+                           (
+                             isOwner(userId) &&
+                             existing().status in ['PENDIENTE', 'CONFIRMADA'] &&
+                             incoming().status == 'CANCELADA' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                           ) || (
+                             'establishmentOwnerId' in existing() &&
+                             existing().establishmentOwnerId == request.auth.uid &&
+                             existing().status in ['PENDIENTE', 'CONFIRMADA'] &&
+                             incoming().status in ['CONFIRMADA', 'RECHAZADA', 'COMPLETADA'] &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'confirmationNote', 'updatedAt'])
+                           ) || (
+                             isAdmin() &&
+                             existing().status in ['PENDIENTE', 'CONFIRMADA'] &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'confirmationNote', 'updatedAt'])
+                           )
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(reservationId);
+      }
+
+      // Notifications subcollection
+      match /notifications/{notificationId} {
+        allow get: if isOwner(userId) && isValidId(notificationId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(notificationId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'message', 'type', 'readFlag',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'message', 'type',
+                           'relatedEstablishmentId', 'readFlag', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidNotification(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(notificationId) &&
+                         isValidNotification(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['readFlag', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(notificationId);
+      }
+
+      // Search & exploration activity subcollection
+      match /activity/{activityId} {
+        allow get: if isOwner(userId) && isValidId(activityId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(activityId) &&
+                         incoming().keys().hasAll(['userId', 'kind', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'kind', 'queryText', 'establishmentId',
+                           'category', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidActivity(incoming());
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(activityId);
+      }
+    }
+
+    // CollectionGroup read access so business owners can list incoming reservations for their establishments
+    match /{path=**}/reservations/{reservationId} {
+      allow get, list: if isSignedIn() && (
+        ('establishmentOwnerId' in resource.data && resource.data.establishmentOwnerId == request.auth.uid) || isAdmin()
+      );
+    }
+
+    // Reviews collection: deterministic ID establishmentId_userId prevents duplicates
+    match /reviews/{reviewId} {
+      allow get: if isSignedIn() && isValidId(reviewId);
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        (resource.data.establishmentId is string && resource.data.establishmentId.size() > 0)
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(reviewId) &&
+                       incoming().userId == request.auth.uid &&
+                       reviewId == (incoming().establishmentId + '_' + request.auth.uid) &&
+                       incoming().keys().hasAll([
+                         'userId', 'userName', 'establishmentId', 'establishmentName',
+                         'rating', 'comment', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'userName', 'userPhotoUrl', 'establishmentId',
+                         'establishmentName', 'rating', 'comment', 'photoUri',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidReview(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(reviewId) &&
+                       isValidReview(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().establishmentId == existing().establishmentId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'userName', 'userPhotoUrl', 'rating', 'comment', 'photoUri', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(reviewId) && (
+        existing().userId == request.auth.uid || isAdmin()
+      );
+    }
+
+    // Establishments catalog: managed by Empresa account owners (their own locals) & Admin
+    match /establishments/{establishmentId} {
+      allow get: if isSignedIn() && isValidId(establishmentId) && (
+        resource.data.published == true ||
+        resource.data.ownerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.published == true ||
+        resource.data.ownerId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isValidId(establishmentId) &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'name', 'description', 'category', 'cuisineType',
+                         'address', 'neighborhood', 'city', 'latitude',
+                         'longitude', 'phone', 'averagePriceCop', 'rating',
+                         'reviewCount', 'supportsReservations', 'directIntegration',
+                         'verifiedFlag', 'published', 'popularFlag', 'newFlag',
+                         'coverImageUrl', 'schedule', 'menuItems', 'tags',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'companyName', 'name', 'description', 'category',
+                         'cuisineType', 'address', 'neighborhood', 'city', 'latitude',
+                         'longitude', 'phone', 'whatsapp', 'averagePriceCop',
+                         'rating', 'reviewCount', 'supportsReservations', 'directIntegration',
+                         'verifiedFlag', 'published', 'popularFlag', 'newFlag',
+                         'coverImageUrl', 'schedule', 'menuItems', 'tags',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidEstablishment(incoming()) && (
+                         isAdmin() ||
+                         (
+                           isBusinessUser() &&
+                           incoming().ownerId == request.auth.uid &&
+                           incoming().verifiedFlag == false &&
+                           incoming().popularFlag == false
+                         )
+                       );
+
+      allow update: if isValidId(establishmentId) &&
+                       isValidEstablishment(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().ownerId == existing().ownerId && (
+                         isAdmin() ||
+                         (
+                           isBusinessUser() &&
+                           existing().ownerId == request.auth.uid &&
+                           incoming().verifiedFlag == existing().verifiedFlag &&
+                           incoming().popularFlag == existing().popularFlag
+                         )
+                       );
+
+      allow delete: if isValidId(establishmentId) && (
+        isAdmin() ||
+        (isBusinessUser() && existing().ownerId == request.auth.uid)
+      );
+    }
+
+    // Promotions collection: managed by Empresa account owners for their own establishments & Admin
+    match /promotions/{promotionId} {
+      allow get: if isSignedIn() && isValidId(promotionId) && (
+        resource.data.active == true ||
+        resource.data.ownerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.active == true ||
+        resource.data.ownerId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isValidId(promotionId) &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'establishmentId', 'establishmentName',
+                         'title', 'description', 'discountBadge', 'validUntilLabel',
+                         'conditions', 'imageUrl', 'active', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'establishmentId', 'establishmentName',
+                         'title', 'description', 'discountBadge', 'validUntilLabel',
+                         'conditions', 'promoPriceCop', 'originalPriceCop',
+                         'imageUrl', 'active', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPromotion(incoming()) && (
+                         isAdmin() ||
+                         (
+                           isBusinessUser() &&
+                           incoming().ownerId == request.auth.uid &&
+                           exists(/databases/$(database)/documents/establishments/$(incoming().establishmentId)) &&
+                           get(/databases/$(database)/documents/establishments/$(incoming().establishmentId)).data.ownerId == request.auth.uid
+                         )
+                       );
+
+      allow update: if isValidId(promotionId) &&
+                       isValidPromotion(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().establishmentId == existing().establishmentId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (isBusinessUser() && existing().ownerId == request.auth.uid)
+                       );
+
+      allow delete: if isValidId(promotionId) && (
+        isAdmin() ||
+        (isBusinessUser() && existing().ownerId == request.auth.uid)
+      );
+    }
+
+    // App release configuration for in-app OTA updates: signed-in users can read, verified admin only can write
+    match /app_config/release {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create, update: if isAdmin() &&
+                               incoming().publishedBy == request.auth.uid &&
+                               incoming().keys().hasAll([
+                                 'latestVersionCode', 'latestVersionName', 'apkDownloadUrl',
+                                 'releaseNotes', 'forceUpdate', 'publishedBy', 'updatedAt'
+                               ]) &&
+                               incoming().keys().hasOnly([
+                                 'latestVersionCode', 'latestVersionName', 'apkDownloadUrl',
+                                 'releaseNotes', 'forceUpdate', 'sha256Checksum',
+                                 'publishedBy', 'updatedAt'
+                               ]) &&
+                               isValidAppRelease(incoming());
+      allow delete: if isAdmin();
+    }
+  }
+}
