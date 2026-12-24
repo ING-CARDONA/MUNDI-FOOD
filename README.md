@@ -1,6 +1,6 @@
 # MUNDI FOOD
 
-Ecosistema gastronómico digital de **KRAKEN INDUSTRIES** para descubrir restaurantes en Colombia: menús en COP, mapas OpenStreetMap, reseñas, favoritos, reservas, cuentas personales/empresa y panel de administración.
+Ecosistema gastronómico digital de **ARCUS** para descubrir restaurantes en Colombia: menús en COP, mapas OpenStreetMap, reseñas, favoritos, reservas, cuentas personales/empresa y panel de administración.
 
 App Android nativa en **Kotlin + Jetpack Compose**, con **Firebase Auth / Cloud Firestore**, Room, DataStore y actualizaciones OTA desde GitHub Releases.
 
