@@ -51,21 +51,23 @@ jobs:
           echo "name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
-      - name: Ensure debug keystore exists for consistent updates
+      - name: Ensure consistent OTA signing keystore
         run: |
-          # For production in-place upgrades across machines, store your Base64 keystore
-          # in GitHub Secret ANDROID_DEBUG_KEYSTORE_BASE64 (optional).
+          # ota.keystore is committed so CI and local builds share the exact same signature
+          # and Android allows in-place upgrades via the in-app updater.
+          # Optionally override it with a GitHub Secret ANDROID_DEBUG_KEYSTORE_BASE64.
           if [ -n "${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}" ]; then
-            echo "${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}" | base64 -d > debug.keystore
-          elif [ ! -f debug.keystore ]; then
+            echo "${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}" | base64 -d > ota.keystore
+          elif [ ! -f ota.keystore ]; then
             keytool -genkeypair -v \
-              -keystore debug.keystore \
+              -keystore ota.keystore \
               -storepass android \
               -alias androiddebugkey \
               -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=MUNDI FOOD,O=ARCUS,C=CO"
           fi
+          keytool -list -v -keystore ota.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1|SHA256'
 
       - name: Build Android APK
         run: |

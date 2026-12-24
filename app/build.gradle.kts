@@ -34,7 +34,10 @@ android {
       keyPassword = System.getenv("KEY_PASSWORD")
     }
     create("debugConfig") {
-      storeFile = file("${rootDir}/debug.keystore")
+      // Shared OTA signing key so every debug/OTA build can upgrade the previous one in place.
+      // For Play Store use the separate release signingConfig (my-upload-key.jks).
+      val otaKeystore = file("${rootDir}/ota.keystore")
+      storeFile = if (otaKeystore.exists()) otaKeystore else file("${rootDir}/debug.keystore")
       storePassword = "android"
       keyAlias = "androiddebugkey"
       keyPassword = "android"
