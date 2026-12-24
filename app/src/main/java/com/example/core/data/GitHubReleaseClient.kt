@@ -102,10 +102,28 @@ object GitHubReleaseClient {
         return Result.success(candidate)
     }
 
+    /** Direct manifest URL: avoids GitHub's unauthenticated API rate limit (60 req/h per IP). */
+    fun manifestUrlFor(repoSlug: String): String =
+        "https://github.com/$repoSlug/releases/latest/download/latest.json"
+
     suspend fun fetchLatestRelease(repoInput: String): Result<AppReleaseInfo> = withContext(Dispatchers.IO) {
         val slug = normalizeRepoSlug(repoInput)
             .getOrElse { return@withContext Result.failure(it) }
 
+        // Primary path: download latest.json straight from the latest release asset.
+        // This uses GitHub's release CDN, not api.github.com, so it is not subject to the
+        // 60 unauthenticated API requests/hour limit and works on shared mobile IPs.
+        val directManifest = fetchTextHttps(
+            rawUrl = manifestUrlFor(slug),
+            acceptHeader = "application/json",
+            repoSlugForErrors = slug
+        )
+        if (directManifest.isSuccess) {
+            val parsed = parseLatestManifestJson(directManifest.getOrThrow(), slug)
+            if (parsed.isSuccess) return@withContext parsed
+        }
+
+        // Fallback for older releases that do not attach latest.json.
         val apiUrl = "https://api.github.com/repos/$slug/releases/latest"
         val releaseBodyResult = fetchTextHttps(
             rawUrl = apiUrl,
@@ -120,7 +138,6 @@ object GitHubReleaseClient {
             return@withContext Result.failure(IllegalStateException("La respuesta de GitHub Releases no es válida."))
         }
 
-        // Prefer the workflow-generated latest.json manifest when attached
         val manifestAsset = dto.assets.firstOrNull { it.name.equals("latest.json", ignoreCase = true) }
         if (manifestAsset != null && manifestAsset.browserDownloadUrl.isNotBlank()) {
             val manifestResult = fetchTextHttps(

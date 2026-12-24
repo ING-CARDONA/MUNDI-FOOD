@@ -208,4 +208,25 @@ class MundiFoodUnitTest {
         assertFalse(AppUpdateManager.isUpdateAvailable(newerRelease, 105))
         assertFalse(AppUpdateManager.isUpdateAvailable(newerRelease.copy(latestVersionCode = 100L), 105))
     }
+
+    @Test
+    fun otaCheck_usesReleaseCdnManifestInsteadOfRateLimitedApi() {
+        val url = GitHubReleaseClient.manifestUrlFor("ING-CARDONA/MUNDI-FOOD")
+        assertEquals("https://github.com/ING-CARDONA/MUNDI-FOOD/releases/latest/download/latest.json", url)
+        assertFalse(url.contains("api.github.com"))
+
+        val manifest = """
+            {
+              "versionCode": 106,
+              "versionName": "1.0.6",
+              "apkUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/download/v1.0.6/mundi-food-v1.0.6.apk",
+              "releaseNotes": "Actualización de prueba",
+              "sha256": "4eb87985618f96715e56890bfbef7150e5f639fc11f40286166ffbca465787bc",
+              "forceUpdate": false
+            }
+        """.trimIndent()
+        val parsed = GitHubReleaseClient.parseLatestManifestJson(manifest, "ING-CARDONA/MUNDI-FOOD").getOrThrow()
+        assertEquals(106L, parsed.latestVersionCode)
+        assertTrue(AppUpdateManager.isUpdateAvailable(parsed, 105))
+    }
 }
