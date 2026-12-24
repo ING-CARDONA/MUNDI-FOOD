@@ -2,7 +2,7 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// MUNDI FOOD — KRAKEN INDUSTRIES Palette (Mint, Emerald Forest, Saffron Gold & Warm Terracotta)
+// MUNDI FOOD — ARCUS Palette (Mint, Emerald Forest, Saffron Gold & Warm Terracotta)
 val MundiMintLight = Color(0xFFC8F4D5)
 val MundiMintSoft = Color(0xFFEAFBF0)
 val MundiEmeraldPrimary = Color(0xFF0E6B47)

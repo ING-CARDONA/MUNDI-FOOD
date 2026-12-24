@@ -188,7 +188,7 @@ fun MundiBrandHeader(modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "KRAKEN INDUSTRIES",
+                text = "ARCUS",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary
             )

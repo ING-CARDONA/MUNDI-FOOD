@@ -310,7 +310,7 @@ fun ProfileScreen(
                             shape = CircleShape
                         ) {
                             val badgeText = when {
-                                viewModel.isAdmin -> "Propietario Admin · KRAKEN"
+                                viewModel.isAdmin -> "Propietario Admin · ARCUS"
                                 isBusiness -> "Cuenta Empresa · ${profile?.companyName ?: "Activa"}"
                                 else -> "Cuenta Personal"
                             }
@@ -363,7 +363,7 @@ fun ProfileScreen(
                     if (viewModel.isAdmin) {
                         ProfileActionRow(
                             Icons.Filled.AdminPanelSettings,
-                            "Panel administrativo KRAKEN",
+                            "Panel administrativo ARCUS",
                             "Gestionar establecimientos y reservas",
                             onOpenAdmin
                         )

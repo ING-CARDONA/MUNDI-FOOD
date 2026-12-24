@@ -106,7 +106,7 @@ class MundiFoodUnitTest {
         assertFalse(AppUpdateManager.isUpdateAvailable(sameRelease, currentVersionCode = 1))
         assertFalse(AppUpdateManager.isUpdateAvailable(null, currentVersionCode = 1))
 
-        assertTrue(AppUpdateManager.validateHttpsDownloadUrl("https://github.com/kraken/mundi/releases/download/v1.1/app.apk").isSuccess)
+        assertTrue(AppUpdateManager.validateHttpsDownloadUrl("https://github.com/arcus/mundi/releases/download/v1.1/app.apk").isSuccess)
         assertTrue(AppUpdateManager.validateHttpsDownloadUrl("http://example.com/app.apk").isFailure)
         assertTrue(AppUpdateManager.validateHttpsDownloadUrl("https://localhost/app.apk").isFailure)
         assertTrue(AppUpdateManager.validateHttpsDownloadUrl("https://192.168.1.5/app.apk").isFailure)
@@ -120,15 +120,15 @@ class MundiFoodUnitTest {
 
     @Test
     fun gitHubReleaseClient_normalizesAndRejectsUnsafeRepoSlugs() {
-        assertEquals("kraken/mundi-food", GitHubReleaseClient.normalizeRepoSlug("kraken/mundi-food").getOrNull())
+        assertEquals("arcus/mundi-food", GitHubReleaseClient.normalizeRepoSlug("arcus/mundi-food").getOrNull())
         assertEquals(
-            "kraken/mundi-food",
-            GitHubReleaseClient.normalizeRepoSlug("https://github.com/kraken/mundi-food.git/").getOrNull()
+            "arcus/mundi-food",
+            GitHubReleaseClient.normalizeRepoSlug("https://github.com/arcus/mundi-food.git/").getOrNull()
         )
-        assertTrue(GitHubReleaseClient.normalizeRepoSlug("http://github.com/kraken/mundi-food").isFailure)
-        assertTrue(GitHubReleaseClient.normalizeRepoSlug("https://evil.com/kraken/mundi-food").isFailure)
-        assertTrue(GitHubReleaseClient.normalizeRepoSlug("kraken/../secret").isFailure)
-        assertTrue(GitHubReleaseClient.normalizeRepoSlug("https://github.com/kraken/mundi-food?foo=bar").isFailure)
+        assertTrue(GitHubReleaseClient.normalizeRepoSlug("http://github.com/arcus/mundi-food").isFailure)
+        assertTrue(GitHubReleaseClient.normalizeRepoSlug("https://evil.com/arcus/mundi-food").isFailure)
+        assertTrue(GitHubReleaseClient.normalizeRepoSlug("arcus/../secret").isFailure)
+        assertTrue(GitHubReleaseClient.normalizeRepoSlug("https://github.com/arcus/mundi-food?foo=bar").isFailure)
         assertTrue(GitHubReleaseClient.normalizeRepoSlug("solo-repo").isFailure)
     }
 
@@ -139,24 +139,24 @@ class MundiFoodUnitTest {
             {
               "versionCode": 112,
               "versionName": "1.0.12",
-              "apkUrl": "https://github.com/kraken/mundi-food/releases/download/v1.0.12/mundi-food-v1.0.12.apk",
+              "apkUrl": "https://github.com/arcus/mundi-food/releases/download/v1.0.12/mundi-food-v1.0.12.apk",
               "releaseNotes": "Mejoras de estabilidad",
               "sha256": "$validSha",
               "forceUpdate": false
             }
         """.trimIndent()
 
-        val parsed = GitHubReleaseClient.parseLatestManifestJson(manifest, "kraken/mundi-food").getOrThrow()
+        val parsed = GitHubReleaseClient.parseLatestManifestJson(manifest, "arcus/mundi-food").getOrThrow()
         assertEquals(112L, parsed.latestVersionCode)
         assertEquals("1.0.12", parsed.latestVersionName)
-        assertEquals("github_kraken/mundi-food", parsed.id)
+        assertEquals("github_arcus/mundi-food", parsed.id)
         assertEquals(validSha, parsed.sha256Checksum)
 
         val insecureManifest = manifest.replace("https://", "http://")
-        assertTrue(GitHubReleaseClient.parseLatestManifestJson(insecureManifest, "kraken/mundi-food").isFailure)
+        assertTrue(GitHubReleaseClient.parseLatestManifestJson(insecureManifest, "arcus/mundi-food").isFailure)
 
         val badShaManifest = manifest.replace(validSha, "not-a-sha")
-        assertTrue(GitHubReleaseClient.parseLatestManifestJson(badShaManifest, "kraken/mundi-food").isFailure)
+        assertTrue(GitHubReleaseClient.parseLatestManifestJson(badShaManifest, "arcus/mundi-food").isFailure)
     }
 
     @Test
@@ -170,14 +170,14 @@ class MundiFoodUnitTest {
               "assets": [
                 {
                   "name": "mundi-food-v1.0.15.apk",
-                  "browser_download_url": "https://github.com/kraken/mundi-food/releases/download/v1.0.15/mundi-food-v1.0.15.apk",
+                  "browser_download_url": "https://github.com/arcus/mundi-food/releases/download/v1.0.15/mundi-food-v1.0.15.apk",
                   "digest": "sha256:$validSha"
                 }
               ]
             }
         """.trimIndent()
 
-        val parsed = GitHubReleaseClient.parseReleaseJson(releaseJson, "kraken/mundi-food").getOrThrow()
+        val parsed = GitHubReleaseClient.parseReleaseJson(releaseJson, "arcus/mundi-food").getOrThrow()
         assertEquals(115L, parsed.latestVersionCode)
         assertEquals("1.0.15", parsed.latestVersionName)
         assertEquals(validSha, parsed.sha256Checksum)
@@ -191,6 +191,6 @@ class MundiFoodUnitTest {
               "assets": []
             }
         """.trimIndent()
-        assertTrue(GitHubReleaseClient.parseReleaseJson(releaseWithoutApk, "kraken/mundi-food").isFailure)
+        assertTrue(GitHubReleaseClient.parseReleaseJson(releaseWithoutApk, "arcus/mundi-food").isFailure)
     }
 }

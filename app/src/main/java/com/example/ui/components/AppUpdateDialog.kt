@@ -491,7 +491,7 @@ fun ProfileUpdateCard(
             }
 
             if (isUpdateAvailable && latestRelease != null) {
-                val originLabel = if (latestRelease.id.startsWith("github_")) "Origen: GitHub Releases" else "Origen: Servidor KRAKEN"
+                val originLabel = if (latestRelease.id.startsWith("github_")) "Origen: GitHub Releases" else "Origen: Servidor ARCUS"
                 Text(
                     text = "$originLabel · ${latestRelease.releaseNotes}",
                     style = MaterialTheme.typography.bodySmall,

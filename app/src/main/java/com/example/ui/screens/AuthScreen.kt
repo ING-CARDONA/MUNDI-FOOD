@@ -129,7 +129,7 @@ fun AuthScreen(
                 shape = RoundedCornerShape(50)
             ) {
                 Text(
-                    text = "KRAKEN INDUSTRIES · COLOMBIA",
+                    text = "ARCUS · COLOMBIA",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)

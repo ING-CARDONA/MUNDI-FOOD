@@ -367,7 +367,7 @@ test("App release OTA config (/app_config/release): signed-in read, non-admin & 
   const validRelease = {
     latestVersionCode: 2,
     latestVersionName: "1.1.0",
-    apkDownloadUrl: "https://github.com/kraken-industries/mundi-food/releases/download/v1.1.0/mundi-food.apk",
+    apkDownloadUrl: "https://github.com/arcus/mundi-food/releases/download/v1.1.0/mundi-food.apk",
     releaseNotes: "Radar cercano mejorado y actualizaciones OTA desde la app.",
     forceUpdate: false,
     sha256Checksum: "a".repeat(64),

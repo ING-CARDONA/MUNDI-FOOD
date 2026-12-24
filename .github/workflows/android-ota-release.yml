@@ -64,7 +64,7 @@ jobs:
               -alias androiddebugkey \
               -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=MUNDI FOOD,O=KRAKEN INDUSTRIES,C=CO"
+              -dname "CN=MUNDI FOOD,O=ARCUS,C=CO"
           fi
 
       - name: Build Android APK

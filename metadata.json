@@ -1,6 +1,6 @@
 {
   "name": "MUNDI FOOD",
-  "description": "Ecosistema gastronómico digital de KRAKEN INDUSTRIES para descubrir restaurantes, menús en COP, mapas OpenStreetMap, reseñas, favoritos y reservas en Colombia.",
+  "description": "Ecosistema gastronómico digital de ARCUS para descubrir restaurantes, menús en COP, mapas OpenStreetMap, reseñas, favoritos y reservas en Colombia.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
