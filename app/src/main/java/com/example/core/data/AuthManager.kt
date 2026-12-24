@@ -9,6 +9,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
@@ -138,6 +139,11 @@ object AuthManager {
                 onAuthError("No se encontró ninguna cuenta de Google disponible en este dispositivo.")
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: GetCredentialException) {
+                Log.e(TAG, "Google Sign-In credential error: type=${e.type}, message=${e.message}", e)
+                onAuthError(
+                    "Google Sign-In (${e.type}): ${e.message ?: "verifica el SHA-1 del certificado en Firebase y que Google esté activado"}"
+                )
             } catch (e: Exception) {
                 Log.e(TAG, "Google Sign-In failed", e)
                 onAuthError(e.localizedMessage ?: "No se pudo completar el inicio de sesión.")
