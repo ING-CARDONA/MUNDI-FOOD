@@ -146,7 +146,7 @@ class MundiMainViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), null)
 
     val githubUpdateRepo: StateFlow<String> = prefs.githubUpdateRepo
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), "")
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), PreferencesDataStore.DEFAULT_GITHUB_UPDATE_REPO)
 
     private val _githubLatestRelease = MutableStateFlow<AppReleaseInfo?>(null)
 

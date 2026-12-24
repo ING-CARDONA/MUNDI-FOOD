@@ -408,6 +408,7 @@ fun MundiAppShell(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.retryInstallIfPermitted()
+                viewModel.checkForAppUpdate(manual = false)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

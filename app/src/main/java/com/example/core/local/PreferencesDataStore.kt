@@ -51,8 +51,12 @@ class PreferencesDataStore(private val context: Context) {
         prefs[Keys.SEARCH_RADIUS_KM] ?: 15
     }
 
+    companion object {
+        const val DEFAULT_GITHUB_UPDATE_REPO = "ING-CARDONA/MUNDI-FOOD"
+    }
+
     val githubUpdateRepo: Flow<String> = context.dataStore.data.map { prefs ->
-        prefs[Keys.GITHUB_UPDATE_REPO].orEmpty()
+        prefs[Keys.GITHUB_UPDATE_REPO] ?: DEFAULT_GITHUB_UPDATE_REPO
     }
 
     suspend fun saveFilters(state: SearchFilterState) {

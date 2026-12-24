@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.util.Log
+import android.util.Patterns
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -18,8 +19,10 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -148,6 +151,121 @@ object AuthManager {
                 Log.e(TAG, "Google Sign-In failed", e)
                 onAuthError(e.localizedMessage ?: "No se pudo completar el inicio de sesión.")
             }
+        }
+    }
+
+    fun registerWithEmail(
+        displayName: String,
+        email: String,
+        password: String,
+        onAuthSuccess: () -> Unit,
+        onAuthError: (String) -> Unit,
+        scope: CoroutineScope
+    ) {
+        val cleanName = displayName.trim()
+        val cleanEmail = email.trim().lowercase()
+        when {
+            cleanName.length < 2 -> {
+                onAuthError("Ingresa tu nombre completo (mínimo 2 caracteres).")
+                return
+            }
+            !Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches() -> {
+                onAuthError("Ingresa un correo electrónico válido.")
+                return
+            }
+            password.length < 6 -> {
+                onAuthError("La contraseña debe tener al menos 6 caracteres.")
+                return
+            }
+        }
+
+        scope.launch {
+            try {
+                val result = Firebase.auth.createUserWithEmailAndPassword(cleanEmail, password).await()
+                val user = result.user
+                    ?: throw IllegalStateException("No se pudo crear el usuario.")
+                user.updateProfile(
+                    UserProfileChangeRequest.Builder().setDisplayName(cleanName).build()
+                ).await()
+                runCatching { user.sendEmailVerification().await() }
+                Log.i(TAG, "Email account created: ${user.uid}")
+                onAuthSuccess()
+            } catch (e: Exception) {
+                Log.e(TAG, "Email registration failed", e)
+                onAuthError(friendlyAuthError(e))
+            }
+        }
+    }
+
+    fun signInWithEmail(
+        email: String,
+        password: String,
+        onAuthSuccess: () -> Unit,
+        onAuthError: (String) -> Unit,
+        scope: CoroutineScope
+    ) {
+        val cleanEmail = email.trim().lowercase()
+        when {
+            !Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches() -> {
+                onAuthError("Ingresa un correo electrónico válido.")
+                return
+            }
+            password.isEmpty() -> {
+                onAuthError("Ingresa tu contraseña.")
+                return
+            }
+        }
+
+        scope.launch {
+            try {
+                Firebase.auth.signInWithEmailAndPassword(cleanEmail, password).await()
+                Log.i(TAG, "Email sign-in succeeded")
+                onAuthSuccess()
+            } catch (e: Exception) {
+                Log.e(TAG, "Email sign-in failed", e)
+                onAuthError(friendlyAuthError(e))
+            }
+        }
+    }
+
+    fun sendPasswordResetEmail(
+        email: String,
+        onResult: (Result<String>) -> Unit,
+        scope: CoroutineScope
+    ) {
+        val cleanEmail = email.trim().lowercase()
+        if (!Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
+            onResult(Result.failure(IllegalArgumentException("Ingresa un correo electrónico válido.")))
+            return
+        }
+        scope.launch {
+            runCatching {
+                Firebase.auth.sendPasswordResetEmail(cleanEmail).await()
+                "Te enviamos un enlace para restablecer tu contraseña a $cleanEmail"
+            }.fold(
+                onSuccess = { msg -> onResult(Result.success(msg)) },
+                onFailure = { e ->
+                    val exception = e as? Exception ?: IllegalStateException(e.message)
+                    onResult(Result.failure(IllegalStateException(friendlyAuthError(exception))))
+                }
+            )
+        }
+    }
+
+    private fun friendlyAuthError(e: Exception): String {
+        if (e !is FirebaseAuthException) {
+            return e.localizedMessage ?: "No se pudo completar la operación."
+        }
+        return when (e.errorCode) {
+            "ERROR_EMAIL_ALREADY_IN_USE" -> "Ya existe una cuenta con ese correo. Inicia sesión o usa otro correo."
+            "ERROR_WEAK_PASSWORD" -> "La contraseña es muy débil (mínimo 6 caracteres)."
+            "ERROR_INVALID_EMAIL", "ERROR_INVALID_CREDENTIAL" -> "Correo o contraseña inválidos."
+            "ERROR_WRONG_PASSWORD", "ERROR_USER_NOT_FOUND" -> "Correo o contraseña incorrectos."
+            "ERROR_USER_DISABLED" -> "Esta cuenta está desactivada; contacta a soporte."
+            "ERROR_TOO_MANY_REQUESTS" -> "Demasiados intentos. Espera unos minutos e inténtalo de nuevo."
+            "ERROR_OPERATION_NOT_ALLOWED" -> "Activa el inicio de sesión con correo/contraseña en Firebase Console → Authentication → Sign-in method."
+            "ERROR_NETWORK_REQUEST_FAILED" -> "Sin conexión. Revisa tu internet e inténtalo de nuevo."
+            else -> e.localizedMessage ?: "Error de autenticación (${e.errorCode})."
         }
     }
 

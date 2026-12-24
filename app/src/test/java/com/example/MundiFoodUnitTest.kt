@@ -193,4 +193,19 @@ class MundiFoodUnitTest {
         """.trimIndent()
         assertTrue(GitHubReleaseClient.parseReleaseJson(releaseWithoutApk, "arcus/mundi-food").isFailure)
     }
+
+    @Test
+    fun otaUpdate_defaultRepoMatchesProjectAndHigherVersionTriggersManualUpdate() {
+        assertEquals("ING-CARDONA/MUNDI-FOOD", com.example.core.local.PreferencesDataStore.DEFAULT_GITHUB_UPDATE_REPO)
+        val newerRelease = AppReleaseInfo(
+            id = "github_ING-CARDONA/MUNDI-FOOD",
+            latestVersionCode = 105L,
+            latestVersionName = "1.0.5",
+            apkDownloadUrl = "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/download/v1.0.5/mundi-food-v1.0.5.apk",
+            forceUpdate = false
+        )
+        assertTrue(AppUpdateManager.isUpdateAvailable(newerRelease, 1))
+        assertFalse(AppUpdateManager.isUpdateAvailable(newerRelease, 105))
+        assertFalse(AppUpdateManager.isUpdateAvailable(newerRelease.copy(latestVersionCode = 100L), 105))
+    }
 }
