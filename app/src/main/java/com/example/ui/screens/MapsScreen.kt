@@ -1,4 +1,4 @@
-package com.example.ui.screens
+﻿package com.example.ui.screens
 
 import android.Manifest
 import android.graphics.DashPathEffect
@@ -115,31 +115,63 @@ import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
 
+private val OsmStandard2026TileSource = object : OnlineTileSourceBase(
+    "OSMStandard2026",
+    0,
+    20,
+    256,
+    ".png",
+    arrayOf("https://tile.openstreetmap.org/")
+) {
+    override fun getTileURLString(pMapTileIndex: Long): String {
+        val z = MapTileIndex.getZoom(pMapTileIndex)
+        val x = MapTileIndex.getX(pMapTileIndex)
+        val y = MapTileIndex.getY(pMapTileIndex)
+        return "${baseUrl}${z}/${x}/${y}.png"
+    }
+}
+
 private val EsriSatelliteTileSource = object : OnlineTileSourceBase(
     "EsriWorldImagery",
     0,
-    19,
+    20,
     256,
     ".jpg",
-    arrayOf("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/")
+    arrayOf("https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/")
 ) {
     override fun getTileURLString(pMapTileIndex: Long): String {
         val z = MapTileIndex.getZoom(pMapTileIndex)
         val y = MapTileIndex.getY(pMapTileIndex)
         val x = MapTileIndex.getX(pMapTileIndex)
-        return "$baseUrl$z/$y/$x"
+        return "${baseUrl}${z}/${y}/${x}"
+    }
+}
+
+private val OpenTopo2026TileSource = object : OnlineTileSourceBase(
+    "OpenTopo2026",
+    0,
+    17,
+    256,
+    ".png",
+    arrayOf("https://tile.opentopomap.org/")
+) {
+    override fun getTileURLString(pMapTileIndex: Long): String {
+        val z = MapTileIndex.getZoom(pMapTileIndex)
+        val x = MapTileIndex.getX(pMapTileIndex)
+        val y = MapTileIndex.getY(pMapTileIndex)
+        return "${baseUrl}${z}/${x}/${y}.png"
     }
 }
 
 private enum class MapLayerOption(val label: String) {
-    STANDARD("Estándar"),
-    SATELLITE("Satélite"),
+    STANDARD("Actualizado 2026"),
+    SATELLITE("Sat?lite"),
     TOPO("Relieve");
 
     fun toTileSource(): ITileSource = when (this) {
-        STANDARD -> TileSourceFactory.MAPNIK
+        STANDARD -> OsmStandard2026TileSource
         SATELLITE -> EsriSatelliteTileSource
-        TOPO -> TileSourceFactory.OpenTopo
+        TOPO -> OpenTopo2026TileSource
     }
 }
 
@@ -198,14 +230,15 @@ fun MapsScreen(
     val totalVisibleCount = visibleEstablishments.size + visibleLivePlaces.size
     val hasActiveSelection = selectedEstablishment != null || selectedLivePlace != null
 
-    // Configure osmdroid cache & user agent once (required so OpenStreetMap tiles load cleanly)
+    // Configure osmdroid cache & user agent once (required before MapView creation so tiles load)
     remember(context) {
         val osmConfig = Configuration.getInstance()
-        osmConfig.userAgentValue = context.packageName
+        osmConfig.userAgentValue = "${context.packageName}/MundiFood"
         val baseDir = File(context.cacheDir, "osmdroid").apply { mkdirs() }
         val tileDir = File(baseDir, "tiles").apply { mkdirs() }
         osmConfig.osmdroidBasePath = baseDir
         osmConfig.osmdroidTileCache = tileDir
+        osmConfig.load(context, context.getSharedPreferences("osmdroid_prefs", android.content.Context.MODE_PRIVATE))
         true
     }
 
@@ -228,6 +261,10 @@ fun MapsScreen(
             setTileSource(MapLayerOption.STANDARD.toTileSource())
             setMultiTouchControls(true)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
+            setTilesScaledToDpi(true)
+            isHorizontalMapRepetitionEnabled = true
+            isVerticalMapRepetitionEnabled = false
+            setBuiltInZoomControls(false)
             minZoomLevel = 3.5
             maxZoomLevel = 20.0
             controller.setZoom(14.5)
@@ -238,7 +275,10 @@ fun MapsScreen(
     DisposableEffect(lifecycleOwner, mapView) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_RESUME -> {
+                    mapView.onResume()
+                    mapView.invalidate()
+                }
                 Lifecycle.Event.ON_PAUSE -> mapView.onPause()
                 else -> Unit
             }
@@ -255,6 +295,12 @@ fun MapsScreen(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) {
         viewModel.refreshLocation()
+    }
+
+    LaunchedEffect(mapBounds) {
+        if (mapBounds == null) {
+            viewModel.refreshLiveNearbyPlaces(force = false)
+        }
     }
 
     // Center camera gently when user location changes (e.g., after GPS fix)
@@ -345,7 +391,7 @@ fun MapsScreen(
                 id = place.id
                 position = GeoPoint(place.latitude, place.longitude)
                 title = place.name
-                snippet = "${place.category} · ${place.openStatus.statusLabel} · ${Formatters.formatDistance(meters)}"
+                snippet = "${place.category} Â· ${place.openStatus.statusLabel} Â· ${Formatters.formatDistance(meters)}"
                 icon = if (isSelected) greenSelectedPinDrawable else greenPinDrawable
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                 setOnMarkerClickListener { _, _ ->
@@ -369,7 +415,7 @@ fun MapsScreen(
                 id = est.id
                 position = GeoPoint(est.latitude, est.longitude)
                 title = est.name
-                snippet = "${est.category} · ${viewModel.distanceLabelFor(est)}"
+                snippet = "${est.category} Â· ${viewModel.distanceLabelFor(est)}"
                 icon = if (isSelected) greenSelectedPinDrawable else greenPinDrawable
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                 setOnMarkerClickListener { _, _ ->
@@ -391,14 +437,14 @@ fun MapsScreen(
             id = "mundi_user_position"
             position = userGeoPoint
             title = if (locationState.permissionGranted) {
-                "Tu ubicación actual"
+                "Tu ubicaciÃ³n actual"
             } else {
                 "Referencia (${locationState.locationLabel})"
             }
             snippet = if (locationState.permissionGranted) {
                 locationState.locationLabel
             } else {
-                "Activa GPS para tu posición en tiempo real"
+                "Activa GPS para tu posiciÃ³n en tiempo real"
             }
             icon = userLogoDrawable
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
@@ -413,8 +459,11 @@ fun MapsScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Top Map Header + Mode Toggle
-        Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
+        // Top Map Header + Mode Toggle (compact; map gets priority space)
+        Surface(
+            tonalElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -427,11 +476,13 @@ fun MapsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Mapa interactivo", style = MaterialTheme.typography.titleLarge)
+                        Text("Mapa interactivo", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "$totalVisibleCount ${if (totalVisibleCount == 1) "local" else "locales"} · ${locationState.locationLabel}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "$totalVisibleCount ${if (totalVisibleCount == 1) "local" else "locales"} ? ${locationState.locationLabel}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -440,6 +491,7 @@ fun MapsScreen(
                             selected = isMapMode,
                             onClick = { isMapMode = true },
                             shape = SegmentedButtonDefaults.itemShape(0, 2),
+                            icon = {},
                             modifier = Modifier.testTag("maps_toggle_map")
                         ) {
                             Icon(Icons.Filled.Map, contentDescription = "Vista mapa", modifier = Modifier.size(16.dp))
@@ -448,6 +500,7 @@ fun MapsScreen(
                             selected = !isMapMode,
                             onClick = { isMapMode = false },
                             shape = SegmentedButtonDefaults.itemShape(1, 2),
+                            icon = {},
                             modifier = Modifier.testTag("maps_toggle_list")
                         ) {
                             Icon(Icons.AutoMirrored.Filled.FormatListBulleted, contentDescription = "Vista listado", modifier = Modifier.size(16.dp))
@@ -469,7 +522,7 @@ fun MapsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Activa ubicación para distancias y navegación exacta",
+                                text = "Activa ubicaciÃ³n para distancias y navegaciÃ³n exacta",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.weight(1f)
@@ -564,7 +617,7 @@ fun MapsScreen(
                             ) {
                                 Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Buscar en esta área", style = MaterialTheme.typography.labelLarge)
+                                Text("Buscar en esta Ã¡rea", style = MaterialTheme.typography.labelLarge)
                             }
                         }
 
@@ -579,7 +632,7 @@ fun MapsScreen(
                                 shadowElevation = 4.dp
                             ) {
                                 Text(
-                                    text = "Ver todo ×",
+                                    text = "Ver todo Ã—",
                                     style = MaterialTheme.typography.labelLarge,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
                                 )
@@ -669,7 +722,7 @@ fun MapsScreen(
                             ) {
                                 Image(
                                     painter = painterResource(id = R.drawable.mundi_food_logo),
-                                    contentDescription = "Tu posición",
+                                    contentDescription = "Tu posiciÃ³n",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .size(20.dp)
@@ -677,7 +730,7 @@ fun MapsScreen(
                                         .border(1.5.dp, MundiEmeraldPrimary, CircleShape)
                                 )
                                 Text(
-                                    text = "Tú",
+                                    text = "TÃº",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -720,7 +773,7 @@ fun MapsScreen(
                         },
                         modifier = Modifier.testTag("maps_my_location_fab")
                     ) {
-                        Icon(Icons.Filled.MyLocation, contentDescription = "Centrar en mi ubicación")
+                        Icon(Icons.Filled.MyLocation, contentDescription = "Centrar en mi ubicaciÃ³n")
                     }
                 }
 
@@ -760,7 +813,7 @@ fun MapsScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(est.name, style = MaterialTheme.typography.titleLarge)
                                         Text(
-                                            "${est.category} · ${Formatters.formatDistance(meters)} · ${est.neighborhood}",
+                                            "${est.category} Â· ${Formatters.formatDistance(meters)} Â· ${est.neighborhood}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -791,7 +844,7 @@ fun MapsScreen(
                                 }
 
                                 Text(
-                                    text = "Tiempo estimado: ~$estDriveMin min en auto · ~$estWalkMin min a pie",
+                                    text = "Tiempo estimado: ~$estDriveMin min en auto Â· ~$estWalkMin min a pie",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -911,7 +964,7 @@ fun MapsScreen(
                                             color = MaterialTheme.colorScheme.surfaceVariant
                                         ) {
                                             Text(
-                                                text = "Mapa en vivo · OpenStreetMap",
+                                                text = "Mapa en vivo Â· OpenStreetMap",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -929,7 +982,7 @@ fun MapsScreen(
                                                 place.category,
                                                 place.cuisine,
                                                 Formatters.formatDistance(meters)
-                                            ).joinToString(" · "),
+                                            ).joinToString(" Â· "),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
@@ -975,7 +1028,7 @@ fun MapsScreen(
                                 }
 
                                 Text(
-                                    text = "Tiempo estimado: ~$estDriveMin min en auto · ~$estWalkMin min a pie",
+                                    text = "Tiempo estimado: ~$estDriveMin min en auto Â· ~$estWalkMin min a pie",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1071,7 +1124,7 @@ fun MapsScreen(
                     icon = Icons.Filled.Storefront,
                     title = if (isLoadingLivePlaces) "Buscando locales cercanos..." else "Sin locales en este filtro",
                     description = if (isLoadingLivePlaces) {
-                        "Consultando negocios gastronómicos reales alrededor de ${locationState.locationLabel}."
+                        "Consultando negocios gastronÃ³micos reales alrededor de ${locationState.locationLabel}."
                     } else {
                         "Prueba seleccionando \"Todos\" o presiona actualizar en el mapa para cargar negocios cercanos."
                     },
@@ -1242,7 +1295,7 @@ private fun LiveMapPlaceListCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = listOfNotNull(place.category, place.cuisine, distanceLabel).joinToString(" · "),
+                        text = listOfNotNull(place.category, place.cuisine, distanceLabel).joinToString(" Â· "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -1349,3 +1402,4 @@ private fun GreenPinMiniIcon(modifier: Modifier = Modifier) {
         )
     }
 }
+
