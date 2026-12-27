@@ -1219,9 +1219,14 @@ class MundiMainViewModel(
     }
 
     fun openUpdateInBrowser(release: AppReleaseInfo) {
-        AppUpdateManager.openReleaseUrlInBrowser(appContext, release.apkDownloadUrl)
+        val page = AppUpdateManager.OFFICIAL_SITE_URL.ifBlank { release.apkDownloadUrl }
+        AppUpdateManager.openReleaseUrlInBrowser(appContext, page)
             .onFailure { err ->
-                _snackbarMessages.tryEmit(err.localizedMessage ?: "No se pudo abrir el enlace de descarga.")
+                // If the download page is unreachable, fall back to the direct APK link.
+                AppUpdateManager.openReleaseUrlInBrowser(appContext, release.apkDownloadUrl)
+                    .onFailure {
+                        _snackbarMessages.tryEmit(err.localizedMessage ?: "No se pudo abrir el enlace de descarga.")
+                    }
             }
     }
 

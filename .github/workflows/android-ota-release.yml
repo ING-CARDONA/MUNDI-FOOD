@@ -142,3 +142,63 @@ jobs:
           files: |
             dist/${{ steps.artifact.outputs.apk_name }}
             dist/latest.json
+
+      - name: Sync download page manifests for GitHub Pages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          mkdir -p docs
+          cp dist/latest.json docs/latest.json
+          python3 - <<'PY'
+          import json, os, re, urllib.request
+
+          with open("docs/latest.json", encoding="utf-8") as f:
+              current = json.load(f)
+
+          releases = [current]
+          token = os.environ.get("GH_TOKEN", "")
+          repo = os.environ.get("REPOSITORY", "")
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/releases?per_page=10",
+              headers={
+                  "Accept": "application/vnd.github+json",
+                  "User-Agent": "MUNDI-FOOD-OTA",
+                  **({"Authorization": f"Bearer {token}"} if token else {}),
+              },
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  data = json.load(resp)
+              if isinstance(data, list) and data:
+                  items = []
+                  for rel in data:
+                      apk = next((a for a in rel.get("assets", []) if a["name"].endswith(".apk")), None)
+                      body = rel.get("body") or ""
+                      notes = re.split(r"(?m)^### Novedades\s*", body)[-1].strip()
+                      sha = re.search(r"(?m)^sha256:\s*([a-fA-F0-9]{64})", body)
+                      items.append({
+                          "versionName": (rel.get("tag_name") or "").lstrip("v"),
+                          "apkUrl": (apk or {}).get("browser_download_url") or current["apkUrl"],
+                          "releaseNotes": notes or current["releaseNotes"],
+                          "sha256": sha.group(1) if sha else "",
+                          "publishedAt": rel.get("published_at"),
+                          "htmlUrl": rel.get("html_url"),
+                      })
+                  releases = items
+          except Exception as exc:
+              print("No se pudo consultar el historial de releases; usando el manifiesto actual:", exc)
+
+          with open("docs/versions.json", "w", encoding="utf-8") as f:
+              json.dump(releases, f, ensure_ascii=False, indent=2)
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet -- docs/latest.json docs/versions.json; then
+            git add docs/latest.json docs/versions.json
+            git commit -m "chore(site): sync download page with v${{ steps.version.outputs.name }}"
+            git push origin "HEAD:${{ github.ref_name }}"
+          else
+            echo "Los manifiestos de la página ya estaban al día."
+          fi

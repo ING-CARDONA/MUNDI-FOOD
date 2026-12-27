@@ -38,6 +38,8 @@ sealed interface AppUpdateDownloadState {
  */
 object AppUpdateManager {
 
+    const val OFFICIAL_SITE_URL = "https://ing-cardona.github.io/MUNDI-FOOD/"
+
     private const val UPDATES_DIR = "updates"
     private const val APK_FILENAME = "mundi_food_update.apk"
     private const val MAX_APK_BYTES = 250L * 1024L * 1024L

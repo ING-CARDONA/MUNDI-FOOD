@@ -236,7 +236,7 @@ fun AppUpdateDialog(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Abrir enlace en el navegador")
+                        Text("Ver página web de descargas")
                     }
                 }
             }

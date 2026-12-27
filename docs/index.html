@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#eaf7ef" />
+  <meta name="description" content="MUNDI FOOD · ARCUS — Descubre restaurantes, cafeterías y ofertas cerca de ti en Colombia. Descarga la app Android oficial y consulta todas las versiones." />
+  <meta property="og:title" content="MUNDI FOOD · ARCUS" />
+  <meta property="og:description" content="Tu ciudad, a un bocado. Descarga la app Android oficial y revisa las novedades de cada versión." />
+  <meta property="og:type" content="website" />
+  <title>MUNDI FOOD · ARCUS | Descarga oficial</title>
+  <link rel="icon" type="image/png" href="./assets/mundi_food_logo.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"></div>
+
+  <header class="site-header glass">
+    <a class="brand" href="#inicio" aria-label="MUNDI FOOD, ir al inicio">
+      <img src="./assets/mundi_food_logo.png" alt="Logotipo MUNDI FOOD" width="44" height="44" />
+      <span class="brand-text">
+        <strong>MUNDI FOOD</strong>
+        <small>ARCUS</small>
+      </span>
+    </a>
+    <nav class="site-nav" aria-label="Navegación principal">
+      <a href="#app">La app</a>
+      <a href="#descargar">Descargar</a>
+      <a href="#versiones">Versiones</a>
+      <a href="#instalacion">Instalación</a>
+    </nav>
+  </header>
+
+  <main id="inicio">
+    <section class="hero" id="descargar">
+      <div class="hero-copy">
+        <span class="eyebrow">ANDROID · COLOMBIA</span>
+        <h1>Tu ciudad, <span class="accent">a un bocado</span></h1>
+        <p class="lead">
+          Descubre restaurantes, cafeterías y locales gastronómicos cerca de ti,
+          consulta menús en pesos colombianos, guarda favoritos, reserva mesa y
+          encuentra ofertas en tiempo real.
+        </p>
+        <div class="hero-actions">
+          <a id="download-button" class="btn btn-primary" href="#versiones" role="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16"/></svg>
+            <span id="download-label">Cargando última versión…</span>
+          </a>
+          <a class="btn btn-ghost" href="./latest.json" target="_blank" rel="noopener">Ver manifiesto JSON</a>
+        </div>
+        <p id="download-status" class="status" role="status">Comprobando la última versión publicada…</p>
+      </div>
+
+      <div class="release-card glass" aria-live="polite">
+        <div class="release-top">
+          <span class="tag" id="release-tag">ÚLTIMA VERSIÓN</span>
+          <span class="version-badge" id="release-version">—</span>
+        </div>
+        <h2 id="release-title">MUNDI FOOD</h2>
+        <p class="release-notes" id="release-notes">Obteniendo novedades de la versión más reciente…</p>
+        <dl class="release-meta">
+          <div>
+            <dt>Código de versión</dt>
+            <dd id="release-code">—</dd>
+          </div>
+          <div>
+            <dt>Publicado</dt>
+            <dd id="release-date">—</dd>
+          </div>
+          <div>
+            <dt>Tamaño</dt>
+            <dd id="release-size">APK Android</dd>
+          </div>
+        </dl>
+        <div class="checksum">
+          <span>SHA-256 del APK</span>
+          <code id="release-sha256">—</code>
+        </div>
+        <a id="release-direct-link" class="text-link" href="https://github.com/ING-CARDONA/MUNDI-FOOD/releases/latest" target="_blank" rel="noopener">
+          Ver todas las versiones en GitHub →
+        </a>
+      </div>
+    </section>
+
+    <section class="section" id="app">
+      <div class="section-heading">
+        <span class="eyebrow">LA APP</span>
+        <h2>Todo tu entorno gastronómico, sin complicaciones</h2>
+      </div>
+      <div class="feature-grid">
+        <article class="feature glass">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+          </div>
+          <h3>Explora cerca de ti</h3>
+          <p>Mapa interactivo con capas actualizadas, radar de locales abiertos ahora y filtros por categoría, precio y distancia.</p>
+        </article>
+        <article class="feature glass">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18" cy="17" r="3"/></svg>
+          </div>
+          <h3>Menús, ofertas y reservas</h3>
+          <p>Consulta platos y horarios en COP, aprovecha promociones activas y gestiona tus reservas desde un solo lugar.</p>
+        </article>
+        <article class="feature glass">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M3 10 12 4l9 6v10H3V10Z"/><path d="M9 20v-6h6v6"/></svg>
+          </div>
+          <h3>Para negocios y marcas</h3>
+          <p>Portal empresarial con locales, menú digital, promociones, reservas y planes Gratis, Pro y Premium.</p>
+        </article>
+        <article class="feature glass">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg>
+          </div>
+          <h3>Actualizaciones constantes</h3>
+          <p>Actualiza desde la propia app o desde esta página. Cada cambio publicado renueva automáticamente el botón de descarga.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="versiones">
+      <div class="section-heading">
+        <span class="eyebrow">HISTORIAL</span>
+        <h2>Versiones publicadas</h2>
+        <p>El historial se sincroniza con cada publicación automática de GitHub Releases.</p>
+      </div>
+      <div id="versions-list" class="versions glass">
+        <p class="muted">Cargando historial de versiones…</p>
+      </div>
+    </section>
+
+    <section class="section" id="instalacion">
+      <div class="section-heading">
+        <span class="eyebrow">GUÍA RÁPIDA</span>
+        <h2>Cómo instalar en Android</h2>
+      </div>
+      <ol class="steps glass">
+        <li><strong>Descarga el APK</strong> con el botón de arriba o desde el enlace directo de la versión que prefieras.</li>
+        <li><strong>Abre el archivo</strong> en tu teléfono. Si Android lo solicita, permite instalar aplicaciones de esta fuente.</li>
+        <li><strong>Inicia sesión</strong> con Google o correo y contraseña. Si ya tenías una versión anterior firmada por ARCUS, la actualización se instala encima sin borrar tus datos.</li>
+        <li><strong>Actualiza cuando quieras</strong> desde <em>Perfil → Sistema → Actualización manual</em> o volviendo a esta página.</li>
+      </ol>
+      <p class="note">
+        ¿Vienes de una versión anterior a <code>v1.0.6</code>? Esa versión usaba otra firma; desinstálala una sola vez e instala esta para recibir futuras actualizaciones sin desinstalar.
+      </p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p><strong>MUNDI FOOD</strong> · ARCUS — Hecho para Colombia 🇨🇴</p>
+    <p>
+      <a href="https://github.com/ING-CARDONA/MUNDI-FOOD" target="_blank" rel="noopener">Repositorio</a>
+      <span>·</span>
+      <a href="https://github.com/ING-CARDONA/MUNDI-FOOD/releases" target="_blank" rel="noopener">Releases</a>
+      <span>·</span>
+      <a href="./latest.json" target="_blank" rel="noopener">latest.json</a>
+    </p>
+  </footer>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

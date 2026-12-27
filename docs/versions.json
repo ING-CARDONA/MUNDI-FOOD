@@ -1,0 +1,12 @@
+[
+  {
+    "versionCode": 114,
+    "versionName": "1.0.14",
+    "apkUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/download/v1.0.14/mundi-food-v1.0.14.apk",
+    "releaseNotes": "feat(home): calmer minimal glass home with unified discovery and translucent onboarding cards",
+    "sha256": "6fa362f3d4db93e519392fa3c27eb22d27ea230e1424900d37129f33b3f71e17",
+    "forceUpdate": false,
+    "publishedAt": "2026-12-27T18:05:26Z",
+    "htmlUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/tag/v1.0.14"
+  }
+]

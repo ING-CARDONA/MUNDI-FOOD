@@ -53,4 +53,12 @@ Flujo para probar una actualización:
 1. Instala el APK de un release en el móvil.
 2. Haz un cambio en `app/`, haz commit y push a `main`.
 3. Espera a que el workflow *Android OTA Release* publique el nuevo release (`versionCode` y `versionName` aumentan en 1).
-4. Abre la app (o entra a **Perfil → Buscar actualizaciones**): aparecerá el diálogo con las novedades y el botón de descarga e instalación manual.
+4. Abre la app (o entra a **Perfil → Sistema → Buscar actualizaciones**): aparecerá el diálogo con las novedades y el botón de descarga e instalación manual.
+
+## Página web de descargas (GitHub Pages)
+
+La carpeta `docs/` contiene el sitio oficial de la app (`https://ing-cardona.github.io/MUNDI-FOOD/`): información del producto, guía de instalación, historial de versiones y botón de descarga siempre sincronizado con el último release.
+
+Activación única en GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main`, Folder: `/docs` → Save**.
+
+En cada publicación OTA, el workflow actualiza `docs/latest.json` y `docs/versions.json` con la nueva versión, notas, URL del APK y SHA-256, y hace commit en `main`; GitHub Pages refleja el cambio automáticamente, por lo que el botón de descarga se renueva cada vez que se actualiza un archivo de la app. El botón *«Ver página web de descargas»* del diálogo OTA de la app abre esta página (con respaldo al enlace directo del APK si no carga).
