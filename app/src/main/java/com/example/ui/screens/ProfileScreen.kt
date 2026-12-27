@@ -3,8 +3,8 @@ package com.example.ui.screens
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,10 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.AdminPanelSettings
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocationOn
@@ -33,11 +31,11 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.RateReview
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,7 +59,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -75,11 +72,21 @@ import com.example.core.data.AuthManager
 import com.example.core.model.GastronomyCategory
 import com.example.core.model.UiState
 import com.example.ui.components.AppUpdateDialog
+import com.example.ui.components.GlassActionRow
+import com.example.ui.components.GlassCard
+import com.example.ui.components.GlassPill
+import com.example.ui.components.GlassSegmentControl
 import com.example.ui.components.ProfileUpdateCard
 import com.example.ui.navigation.MundiMainViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import kotlin.math.roundToInt
+
+private enum class ProfileSection(val label: String) {
+    CUENTA("Cuenta"),
+    PREFERENCIAS("Preferencias"),
+    SISTEMA("Sistema")
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -122,6 +129,7 @@ fun ProfileScreen(
     val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
     val updateDownloadState by viewModel.updateDownloadState.collectAsStateWithLifecycle()
 
+    var section by remember { mutableStateOf(ProfileSection.CUENTA) }
     var showMyReviewsDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showBusinessSetupSheet by remember { mutableStateOf(false) }
@@ -253,302 +261,266 @@ fun ProfileScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Profile Header Card
         item {
-            Card(
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val photoUrl = profile?.photoUrl ?: currentAuthUser?.photoUrl?.toString()
-                    if (!photoUrl.isNullOrBlank()) {
-                        SubcomposeAsyncImage(
-                            model = photoUrl,
-                            contentDescription = "Foto de perfil",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(68.dp)
-                                .clip(CircleShape),
-                            error = {
-                                Image(
-                                    painter = painterResource(id = R.drawable.mundi_food_logo),
-                                    contentDescription = "Avatar MUNDI FOOD",
-                                    modifier = Modifier.size(68.dp).clip(CircleShape)
-                                )
-                            }
-                        )
-                    } else {
-                        Image(
-                            painter = painterResource(id = R.drawable.mundi_food_logo),
-                            contentDescription = "Avatar MUNDI FOOD",
-                            modifier = Modifier.size(68.dp).clip(CircleShape)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = profile?.displayName ?: currentAuthUser?.displayName ?: "Usuario MUNDI",
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        Text(
-                            text = profile?.email ?: currentAuthUser?.email ?: "",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = CircleShape
-                        ) {
-                            val badgeText = when {
-                                viewModel.isAdmin -> "Propietario Admin · ARCUS"
-                                isBusiness -> "Cuenta Empresa · ${profile?.companyName ?: "Activa"}"
-                                else -> "Cuenta Personal"
-                            }
-                            Text(
-                                text = badgeText,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Quick Sections
-        item {
-            Card(
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(modifier = Modifier.padding(8.dp)) {
-                    ProfileActionRow(Icons.Filled.Favorite, "Favoritos guardados", "$favCount lugares", onOpenFavorites)
-                    ProfileActionRow(Icons.AutoMirrored.Filled.EventNote, "Historial de reservas", "$resCount solicitudes", onOpenReservations)
-                    ProfileActionRow(Icons.Filled.RateReview, "Reseñas realizadas", "${myReviews.size} opiniones") {
-                        showMyReviewsDialog = true
-                    }
-                    ProfileActionRow(Icons.Filled.Notifications, "Centro de notificaciones", "Ver avisos y alertas", onOpenNotifications)
-                    ProfileActionRow(
-                        icon = Icons.Filled.Storefront,
-                        title = if (isBusiness) "Portal de Mi Empresa" else "¿Tienes una empresa o local?",
-                        subtitle = if (isBusiness) {
-                            "${profile?.companyName ?: "Mi Negocio"} · Gestionar locales, menú y reservas"
-                        } else {
-                            "Activa cuenta Empresa para publicar tu restaurante o cafetería"
-                        },
-                        onClick = {
-                            if (isBusiness || viewModel.isAdmin) onOpenBusiness()
-                            else showBusinessSetupSheet = true
-                        }
-                    )
-                    if (isBusiness) {
-                        ProfileActionRow(
-                            icon = Icons.Filled.Storefront,
-                            title = "Editar datos de empresa",
-                            subtitle = profile?.companyNit?.takeIf { it.isNotBlank() }?.let { "NIT: $it" } ?: "Actualizar razón social o descripción",
-                            onClick = { showBusinessSetupSheet = true }
-                        )
-                    }
-                    if (viewModel.isAdmin) {
-                        ProfileActionRow(
-                            Icons.Filled.AdminPanelSettings,
-                            "Panel administrativo ARCUS",
-                            "Gestionar establecimientos y reservas",
-                            onOpenAdmin
-                        )
-                    }
-                }
-            }
-        }
-
-        // Personal Info & Preferences Form
-        item {
-            Card(
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text("Información personal y preferencias", style = MaterialTheme.typography.titleLarge)
-
-                    OutlinedTextField(
-                        value = displayName,
-                        onValueChange = { if (it.length <= 80) displayName = it },
-                        label = { Text("Nombre completo") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = phone,
-                        onValueChange = { if (it.length <= 30) phone = it },
-                        label = { Text("Teléfono (opcional)") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = city,
-                        onValueChange = { if (it.length <= 80) city = it },
-                        label = { Text("Ciudad principal") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = bio,
-                        onValueChange = { if (it.length <= 300) bio = it },
-                        label = { Text("Preferencias gastronómicas") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Text("Radio de búsqueda preferido: $radiusKm km", style = MaterialTheme.typography.titleSmall)
-                    Slider(
-                        value = radiusKm.toFloat(),
-                        onValueChange = { radiusKm = it.roundToInt().coerceIn(1, 50) },
-                        valueRange = 1f..50f
-                    )
-
-                    Text("Categorías favoritas", style = MaterialTheme.typography.titleSmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GastronomyCategory.entries.forEach { cat ->
-                            val selected = cat.label in favCategories
-                            FilterChip(
-                                selected = selected,
-                                onClick = {
-                                    favCategories = if (selected) favCategories - cat.label else favCategories + cat.label
-                                },
-                                label = { Text(cat.label) }
-                            )
-                        }
-                    }
-
-                    Text("Preferencias de notificaciones", style = MaterialTheme.typography.titleSmall)
-                    SwitchRow("Cambios de reservas", notifReservations) { notifReservations = it }
-                    SwitchRow("Promociones y ofertas", notifPromotions) { notifPromotions = it }
-                    SwitchRow("Novedades y nuevos lugares", notifNews) { notifNews = it }
-
-                    Button(
-                        onClick = {
-                            viewModel.updateProfile(
-                                displayName = displayName,
-                                phone = phone,
-                                city = city,
-                                bio = bio,
-                                preferredRadiusKm = radiusKm,
-                                favoriteCategories = favCategories.toList(),
-                                notificationsReservations = notifReservations,
-                                notificationsPromotions = notifPromotions,
-                                notificationsNews = notifNews
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .minimumInteractiveComponentSize()
-                            .testTag("save_profile_button")
-                    ) {
-                        Icon(Icons.Filled.Save, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Guardar cambios")
-                    }
-                }
-            }
-        }
-
-        // App Updates (OTA) & Live Data Sync
-        item {
-            ProfileUpdateCard(
-                currentVersionName = viewModel.currentVersionName,
-                currentVersionCode = viewModel.currentVersionCode,
-                latestRelease = appRelease,
-                isUpdateAvailable = isUpdateAvailable,
-                isChecking = isCheckingUpdate,
-                githubRepo = githubRepo,
-                onSaveGithubRepo = { repoInput, onResult ->
-                    viewModel.saveGithubUpdateRepo(repoInput, onResult)
+            ProfileIdentityCard(
+                displayName = profile?.displayName ?: currentAuthUser?.displayName ?: "Usuario MUNDI",
+                email = profile?.email ?: currentAuthUser?.email.orEmpty(),
+                photoUrl = profile?.photoUrl ?: currentAuthUser?.photoUrl?.toString(),
+                badge = when {
+                    viewModel.isAdmin -> "Admin · ARCUS"
+                    isBusiness -> "Empresa · ${profile?.companyName ?: "Activa"}"
+                    else -> "Cuenta personal"
                 },
-                onCheckUpdates = { viewModel.checkForAppUpdate(manual = true) },
-                onSyncAllLiveData = { viewModel.syncAllLiveData() },
-                onOpenUpdateDialog = { showManualUpdateDialog = true }
+                favorites = favCount,
+                reservations = resCount,
+                reviews = myReviews.size
             )
         }
 
-        // Location Permissions & Account Security Actions
         item {
-            Card(
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text("Permisos y cuenta", style = MaterialTheme.typography.titleLarge)
+            GlassSegmentControl(
+                options = ProfileSection.entries.map { it.label },
+                selectedIndex = section.ordinal,
+                onSelect = { section = ProfileSection.entries[it] }
+            )
+        }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+        item {
+            when (section) {
+                ProfileSection.CUENTA -> GlassCard {
+                    Column {
+                        GlassActionRow(
+                            icon = Icons.Filled.Favorite,
+                            title = "Favoritos",
+                            subtitle = "Tus lugares guardados",
+                            trailing = "$favCount",
+                            onClick = onOpenFavorites
+                        )
+                        ProfileDivider()
+                        GlassActionRow(
+                            icon = Icons.AutoMirrored.Filled.EventNote,
+                            title = "Reservas",
+                            subtitle = "Solicitudes y confirmaciones",
+                            trailing = "$resCount",
+                            onClick = onOpenReservations
+                        )
+                        ProfileDivider()
+                        GlassActionRow(
+                            icon = Icons.Filled.RateReview,
+                            title = "Mis reseñas",
+                            subtitle = "Opiniones publicadas",
+                            trailing = "${myReviews.size}",
+                            onClick = { showMyReviewsDialog = true }
+                        )
+                        ProfileDivider()
+                        GlassActionRow(
+                            icon = Icons.Filled.Notifications,
+                            title = "Notificaciones",
+                            subtitle = "Avisos y alertas",
+                            onClick = onOpenNotifications
+                        )
+                        ProfileDivider()
+                        GlassActionRow(
+                            icon = Icons.Filled.Storefront,
+                            title = if (isBusiness) "Portal de mi empresa" else "¿Tienes un negocio?",
+                            subtitle = if (isBusiness) {
+                                profile?.companyName ?: "Gestiona locales, menú y reservas"
+                            } else {
+                                "Publica tu local y gestiona tu plan"
+                            },
+                            onClick = {
+                                if (isBusiness || viewModel.isAdmin) onOpenBusiness()
+                                else showBusinessSetupSheet = true
+                            }
+                        )
+                        if (isBusiness) {
+                            ProfileDivider()
+                            GlassActionRow(
+                                icon = Icons.Filled.Storefront,
+                                title = "Datos de empresa",
+                                subtitle = profile?.companyNit?.takeIf { it.isNotBlank() }?.let { "NIT: $it" }
+                                    ?: "Razón social y descripción",
+                                onClick = { showBusinessSetupSheet = true }
+                            )
+                        }
+                        if (viewModel.isAdmin) {
+                            ProfileDivider()
+                            GlassActionRow(
+                                icon = Icons.Filled.AdminPanelSettings,
+                                title = "Panel administrativo",
+                                subtitle = "Gestión de locales, reservas y versión",
+                                onClick = onOpenAdmin
+                            )
+                        }
+                    }
+                }
+
+                ProfileSection.PREFERENCIAS -> GlassCard {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Filled.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column {
-                                Text("Permisos de ubicación", style = MaterialTheme.typography.titleSmall)
-                                Text(
-                                    if (locationState.permissionGranted) "Activos (${locationState.locationLabel})" else "No concedidos",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                        OutlinedTextField(
+                            value = displayName,
+                            onValueChange = { if (it.length <= 80) displayName = it },
+                            label = { Text("Nombre completo") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = phone,
+                            onValueChange = { if (it.length <= 30) phone = it },
+                            label = { Text("Teléfono (opcional)") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = city,
+                            onValueChange = { if (it.length <= 80) city = it },
+                            label = { Text("Ciudad principal") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = bio,
+                            onValueChange = { if (it.length <= 300) bio = it },
+                            label = { Text("Preferencias gastronómicas") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Text("Radio de búsqueda: $radiusKm km", style = MaterialTheme.typography.titleSmall)
+                        Slider(
+                            value = radiusKm.toFloat(),
+                            onValueChange = { radiusKm = it.roundToInt().coerceIn(1, 50) },
+                            valueRange = 1f..50f
+                        )
+
+                        Text("Categorías favoritas", style = MaterialTheme.typography.titleSmall)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GastronomyCategory.entries.forEach { cat ->
+                                val selected = cat.label in favCategories
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = {
+                                        favCategories = if (selected) favCategories - cat.label else favCategories + cat.label
+                                    },
+                                    label = { Text(cat.label) }
                                 )
                             }
+                        }
+
+                        Text("Notificaciones", style = MaterialTheme.typography.titleSmall)
+                        SwitchRow("Cambios de reservas", notifReservations) { notifReservations = it }
+                        SwitchRow("Promociones y ofertas", notifPromotions) { notifPromotions = it }
+                        SwitchRow("Novedades y nuevos lugares", notifNews) { notifNews = it }
+
+                        Button(
+                            onClick = {
+                                viewModel.updateProfile(
+                                    displayName = displayName,
+                                    phone = phone,
+                                    city = city,
+                                    bio = bio,
+                                    preferredRadiusKm = radiusKm,
+                                    favoriteCategories = favCategories.toList(),
+                                    notificationsReservations = notifReservations,
+                                    notificationsPromotions = notifPromotions,
+                                    notificationsNews = notifNews
+                                )
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("save_profile_button")
+                        ) {
+                            Icon(Icons.Filled.Save, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Guardar cambios")
+                        }
+                    }
+                }
+
+                ProfileSection.SISTEMA -> GlassCard {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Filled.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text("Ubicación", style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        if (locationState.permissionGranted) "Activa · ${locationState.locationLabel}"
+                                        else "No concedida",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            TextButton(
+                                onClick = {
+                                    locationPermissionLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.ACCESS_COARSE_LOCATION,
+                                            Manifest.permission.ACCESS_FINE_LOCATION
+                                        )
+                                    )
+                                }
+                            ) {
+                                Text(if (locationState.permissionGranted) "Actualizar" else "Activar")
+                            }
+                        }
+
+                        ProfileDivider()
+                        Text("Actualización manual de la app", style = MaterialTheme.typography.titleSmall)
+                        ProfileUpdateCard(
+                            currentVersionName = viewModel.currentVersionName,
+                            currentVersionCode = viewModel.currentVersionCode,
+                            latestRelease = appRelease,
+                            isUpdateAvailable = isUpdateAvailable,
+                            isChecking = isCheckingUpdate,
+                            githubRepo = githubRepo,
+                            onSaveGithubRepo = { repoInput, onResult ->
+                                viewModel.saveGithubUpdateRepo(repoInput, onResult)
+                            },
+                            onCheckUpdates = { viewModel.checkForAppUpdate(manual = true) },
+                            onSyncAllLiveData = { viewModel.syncAllLiveData() },
+                            onOpenUpdateDialog = { showManualUpdateDialog = true }
+                        )
+
+                        ProfileDivider()
+                        OutlinedButton(
+                            onClick = { AuthManager.signOut(credentialManager, scope) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("sign_out_button")
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Cerrar sesión")
                         }
                         TextButton(
-                            onClick = {
-                                locationPermissionLauncher.launch(
-                                    arrayOf(
-                                        Manifest.permission.ACCESS_COARSE_LOCATION,
-                                        Manifest.permission.ACCESS_FINE_LOCATION
-                                    )
-                                )
-                            }
+                            onClick = { showDeleteConfirm = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("delete_account_button")
                         ) {
-                            Text(if (locationState.permissionGranted) "Actualizar" else "Activar")
+                            Icon(Icons.Filled.DeleteForever, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Eliminar cuenta y datos", color = MaterialTheme.colorScheme.error)
                         }
-                    }
-
-                    OutlinedButton(
-                        onClick = { AuthManager.signOut(credentialManager, scope) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .minimumInteractiveComponentSize()
-                            .testTag("sign_out_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Cerrar sesión")
-                    }
-
-                    TextButton(
-                        onClick = { showDeleteConfirm = true },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .minimumInteractiveComponentSize()
-                            .testTag("delete_account_button")
-                    ) {
-                        Icon(Icons.Filled.DeleteForever, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Eliminar cuenta y datos personales", color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -557,27 +529,98 @@ fun ProfileScreen(
 }
 
 @Composable
-private fun ProfileActionRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit
-) {
-    Row(
+private fun ProfileDivider() {
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 16.dp),
+        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f),
+        shape = CircleShape
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Spacer(modifier = Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp))
+    }
+}
+
+@Composable
+private fun ProfileIdentityCard(
+    displayName: String,
+    email: String,
+    photoUrl: String?,
+    badge: String,
+    favorites: Int,
+    reservations: Int,
+    reviews: Int
+) {
+    GlassCard {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!photoUrl.isNullOrBlank()) {
+                    SubcomposeAsyncImage(
+                        model = photoUrl,
+                        contentDescription = "Foto de perfil",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(CircleShape),
+                        error = {
+                            Image(
+                                painter = painterResource(id = R.drawable.mundi_food_logo),
+                                contentDescription = "Avatar MUNDI FOOD",
+                                modifier = Modifier.size(64.dp).clip(CircleShape)
+                            )
+                        }
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(id = R.drawable.mundi_food_logo),
+                        contentDescription = "Avatar MUNDI FOOD",
+                        modifier = Modifier.size(64.dp).clip(CircleShape)
+                    )
+                }
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = displayName,
+                        style = MaterialTheme.typography.headlineSmall,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = email,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    GlassPill(text = badge, highlighted = true)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                ProfileStat("Favoritos", favorites)
+                ProfileStat("Reservas", reservations)
+                ProfileStat("Reseñas", reviews)
+            }
         }
-        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun ProfileStat(label: String, value: Int) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value.toString(),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
