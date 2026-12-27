@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "104271903200-rq9k5cchtmfqfa8cg2k0ddg5em4celrb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.mundifood.krknmf",
+            "certificate_hash": "d8ca40849aeef0d060df81daef9fcc27fabd4e6e"
+          }
+        },
+        {
           "client_id": "104271903200-28es9ipqrq5h24p504ovt1a63fgj9i68.apps.googleusercontent.com",
           "client_type": 3
         }
