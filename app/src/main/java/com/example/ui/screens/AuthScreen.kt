@@ -67,6 +67,8 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.core.data.AuthManager
+import com.example.ui.components.glassBorder
+import com.example.ui.components.glassTint
 
 @Composable
 fun AuthScreen(
@@ -192,8 +194,9 @@ fun AuthScreen(
             Spacer(modifier = Modifier.height(16.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                shape = MaterialTheme.shapes.extraLarge,
+                colors = CardDefaults.cardColors(containerColor = glassTint()),
+                border = glassBorder()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),

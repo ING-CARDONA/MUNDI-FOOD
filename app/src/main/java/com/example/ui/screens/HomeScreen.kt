@@ -73,6 +73,8 @@ import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.EstablishmentCard
 import com.example.ui.components.FoodVisualImage
 import com.example.ui.components.MundiBrandHeader
+import com.example.ui.components.glassBorder
+import com.example.ui.components.glassTint
 import com.example.ui.components.NavigationTravelMode
 import com.example.ui.components.NearbyRadarBannerCard
 import com.example.ui.components.NearbyRadarBottomSheet
@@ -134,6 +136,12 @@ fun HomeScreen(
 
     val popularEstablishments = remember(establishments) {
         establishments.filter { it.popularFlag }.sortedByDescending { it.rating }.take(5)
+    }
+
+    val featuredEstablishments = remember(recommendations, popularEstablishments, nearbyEstablishments) {
+        (recommendations.map { it.establishment } + nearbyEstablishments + popularEstablishments)
+            .distinctBy { it.id }
+            .take(8)
     }
 
     LazyColumn(
@@ -199,7 +207,8 @@ fun HomeScreen(
                     Surface(
                         onClick = { showLocationMenu = true },
                         shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        color = glassTint(),
+                        border = glassBorder(),
                         modifier = Modifier.testTag("home_location_button")
                     ) {
                         Row(
@@ -286,7 +295,7 @@ fun HomeScreen(
                         }
                     },
                     singleLine = true,
-                    shape = MaterialTheme.shapes.large,
+                    shape = RoundedCornerShape(50),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(
                         onSearch = {
@@ -372,31 +381,28 @@ fun HomeScreen(
             }
         }
 
-        // Personalized Recommendations
-        if (recommendations.isNotEmpty()) {
+        // Unified discovery: recommended, nearby and popular in a single calm row
+        if (featuredEstablishments.isNotEmpty()) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionHeaderRow(
-                        title = "Recomendados para ti",
-                        actionLabel = "Ver todos",
-                        onAction = {
-                            viewModel.updateFilters { it.copy(feedTab = DiscoverFeedTab.RECOMENDADOS) }
-                            onNavigateToDiscover()
-                        }
+                        title = "Lugares para ti",
+                        actionLabel = "Explorar",
+                        onAction = onNavigateToDiscover
                     )
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        items(recommendations.take(5), key = { it.establishment.id }) { rec ->
-                            Box(modifier = Modifier.width(296.dp)) {
+                        items(featuredEstablishments, key = { "featured_${it.id}" }) { est ->
+                            Box(modifier = Modifier.width(290.dp)) {
                                 EstablishmentCard(
-                                    establishment = rec.establishment,
-                                    distanceLabel = viewModel.distanceLabelFor(rec.establishment),
-                                    isFavorite = rec.establishment.id in favoriteIds,
-                                    reasonBadge = rec.reason,
-                                    onToggleFavorite = { viewModel.toggleFavorite(rec.establishment) },
-                                    onClick = { onOpenEstablishment(rec.establishment.id) }
+                                    establishment = est,
+                                    distanceLabel = viewModel.distanceLabelFor(est),
+                                    isFavorite = est.id in favoriteIds,
+                                    reasonBadge = recommendations.firstOrNull { it.establishment.id == est.id }?.reason,
+                                    onToggleFavorite = { viewModel.toggleFavorite(est) },
+                                    onClick = { onOpenEstablishment(est.id) }
                                 )
                             }
                         }
@@ -410,8 +416,8 @@ fun HomeScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionHeaderRow(
-                        title = "Promociones y ofertas",
-                        actionLabel = "Ofertas",
+                        title = "Ofertas activas",
+                        actionLabel = "Todas",
                         onAction = {
                             viewModel.updateFilters { it.copy(feedTab = DiscoverFeedTab.OFERTAS) }
                             onNavigateToDiscover()
@@ -421,66 +427,11 @@ fun HomeScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        items(promotions, key = { it.id }) { promo ->
+                        items(promotions.take(6), key = { it.id }) { promo ->
                             PromotionHighlightCard(
                                 promotion = promo,
                                 onClick = { onOpenEstablishment(promo.establishmentId) }
                             )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Nearby Establishments
-        if (nearbyEstablishments.isNotEmpty()) {
-            item {
-                SectionHeaderRow(
-                    title = "Establecimientos cercanos",
-                    actionLabel = "Ver mapa",
-                    onAction = onNavigateToMaps
-                )
-            }
-
-            items(nearbyEstablishments, key = { "nearby_${it.id}" }) { est ->
-                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    EstablishmentCard(
-                        establishment = est,
-                        distanceLabel = viewModel.distanceLabelFor(est),
-                        isFavorite = est.id in favoriteIds,
-                        onToggleFavorite = { viewModel.toggleFavorite(est) },
-                        onClick = { onOpenEstablishment(est.id) }
-                    )
-                }
-            }
-        }
-
-        // Popular Places
-        if (popularEstablishments.isNotEmpty()) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionHeaderRow(
-                        title = "Lugares populares",
-                        actionLabel = "Ver más",
-                        onAction = {
-                            viewModel.updateFilters { it.copy(feedTab = DiscoverFeedTab.POPULARES) }
-                            onNavigateToDiscover()
-                        }
-                    )
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        items(popularEstablishments, key = { "pop_${it.id}" }) { est ->
-                            Box(modifier = Modifier.width(284.dp)) {
-                                EstablishmentCard(
-                                    establishment = est,
-                                    distanceLabel = viewModel.distanceLabelFor(est),
-                                    isFavorite = est.id in favoriteIds,
-                                    onToggleFavorite = { viewModel.toggleFavorite(est) },
-                                    onClick = { onOpenEstablishment(est.id) }
-                                )
-                            }
                         }
                     }
                 }
@@ -526,7 +477,7 @@ private fun SectionHeaderRow(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall
+            style = MaterialTheme.typography.titleLarge
         )
         TextButton(
             onClick = onAction,
@@ -553,9 +504,9 @@ private fun PromotionHighlightCard(
             .width(280.dp)
             .clickable(onClick = onClick)
             .testTag("promo_card_${promotion.id}"),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f))
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = glassTint()),
+        border = glassBorder(),
     ) {
         Column {
             Box(
