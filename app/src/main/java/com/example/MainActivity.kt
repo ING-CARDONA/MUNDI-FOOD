@@ -12,12 +12,15 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Favorite
@@ -31,12 +34,7 @@ import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -55,9 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.Lifecycle
@@ -111,6 +107,12 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.example.ui.components.FadingSplashOverlay
+import com.example.ui.components.GlassNavItem
+import com.example.ui.components.GlassNavigationBar
+import com.example.ui.components.GlassNavigationRail
+import com.example.ui.components.MundiSplashScreen
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -127,18 +129,15 @@ class MainActivity : ComponentActivity() {
 
 private data class BottomNavTab(
     val route: Any,
-    val label: String,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector,
-    val testTag: String
+    val item: GlassNavItem
 )
 
 private val mainTabs = listOf(
-    BottomNavTab(HomeRoute, "Inicio", Icons.Filled.Home, Icons.Outlined.Home, "nav_home"),
-    BottomNavTab(MapsRoute, "Maps", Icons.Filled.Map, Icons.Outlined.Map, "nav_maps"),
-    BottomNavTab(DiscoverRoute, "Descubre", Icons.Filled.Explore, Icons.Outlined.Explore, "nav_discover"),
-    BottomNavTab(FavoritesRoute, "Favoritos", Icons.Filled.Favorite, Icons.Outlined.FavoriteBorder, "nav_favorites"),
-    BottomNavTab(ProfileRoute, "Perfil", Icons.Filled.Person, Icons.Outlined.Person, "nav_profile")
+    BottomNavTab(HomeRoute, GlassNavItem("Inicio", Icons.Outlined.Home, Icons.Filled.Home, "nav_home")),
+    BottomNavTab(MapsRoute, GlassNavItem("Mapa", Icons.Outlined.Map, Icons.Filled.Map, "nav_maps")),
+    BottomNavTab(DiscoverRoute, GlassNavItem("Descubre", Icons.Outlined.Explore, Icons.Filled.Explore, "nav_discover")),
+    BottomNavTab(FavoritesRoute, GlassNavItem("Favoritos", Icons.Outlined.FavoriteBorder, Icons.Filled.Favorite, "nav_favorites")),
+    BottomNavTab(ProfileRoute, GlassNavItem("Perfil", Icons.Outlined.Person, Icons.Filled.Person, "nav_profile"))
 )
 
 private sealed interface ProfileGateState {
@@ -159,20 +158,32 @@ fun MundiFoodRoot() {
 
     var selectedLoginAccountType by rememberSaveable { mutableStateOf("personal") }
     var explicitLoginChoice by rememberSaveable { mutableStateOf(false) }
+    var showSplash by rememberSaveable { mutableStateOf(true) }
 
-    if (user == null) {
-        AuthScreen(
-            selectedAccountType = selectedLoginAccountType,
-            onSelectAccountType = { selectedLoginAccountType = it },
-            onAuthSuccess = { explicit -> explicitLoginChoice = explicit }
-        )
-    } else {
-        key(user.uid) {
-            MundiProfileGate(
-                user = user,
-                preferredAccountType = selectedLoginAccountType,
-                explicitLoginChoice = explicitLoginChoice
+    LaunchedEffect(Unit) {
+        delay(1500L)
+        showSplash = false
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (user == null) {
+            AuthScreen(
+                selectedAccountType = selectedLoginAccountType,
+                onSelectAccountType = { selectedLoginAccountType = it },
+                onAuthSuccess = { explicit -> explicitLoginChoice = explicit }
             )
+        } else {
+            key(user.uid) {
+                MundiProfileGate(
+                    user = user,
+                    preferredAccountType = selectedLoginAccountType,
+                    explicitLoginChoice = explicitLoginChoice
+                )
+            }
+        }
+
+        FadingSplashOverlay(visible = showSplash) {
+            MundiSplashScreen()
         }
     }
 }
@@ -436,6 +447,19 @@ fun MundiAppShell(
         }
     }
 
+    val selectedNavIndex = mainTabs.indexOfFirst { tab ->
+        when (tab.route) {
+            is HomeRoute -> currentDestination?.hasRoute<HomeRoute>() == true
+            is MapsRoute -> currentDestination?.hasRoute<MapsRoute>() == true
+            is DiscoverRoute -> currentDestination?.hasRoute<DiscoverRoute>() == true
+            is FavoritesRoute -> currentDestination?.hasRoute<FavoritesRoute>() == true
+            is ProfileRoute -> currentDestination?.hasRoute<ProfileRoute>() == true
+            else -> false
+        }
+    }.coerceAtLeast(0)
+
+    val glassNavItems = mainTabs.map { it.item }
+
     fun navigateToTopLevel(route: Any) {
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) {
@@ -455,29 +479,16 @@ fun MundiAppShell(
             contentWindowInsets = WindowInsets.safeDrawing,
             bottomBar = {
                 if (showMainNav && !useRail) {
-                    NavigationBar(windowInsets = WindowInsets.safeDrawing) {
-                        mainTabs.forEach { tab ->
-                            val selected = when (tab.route) {
-                                is HomeRoute -> currentDestination?.hasRoute<HomeRoute>() == true
-                                is MapsRoute -> currentDestination?.hasRoute<MapsRoute>() == true
-                                is DiscoverRoute -> currentDestination?.hasRoute<DiscoverRoute>() == true
-                                is FavoritesRoute -> currentDestination?.hasRoute<FavoritesRoute>() == true
-                                is ProfileRoute -> currentDestination?.hasRoute<ProfileRoute>() == true
-                                else -> false
-                            }
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { navigateToTopLevel(tab.route) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label
-                                    )
-                                },
-                                label = { Text(tab.label) },
-                                modifier = Modifier.testTag(tab.testTag)
-                            )
-                        }
+                    Box(
+                        modifier = Modifier.windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+                        )
+                    ) {
+                        GlassNavigationBar(
+                            items = glassNavItems,
+                            selectedIndex = selectedNavIndex,
+                            onSelect = { index -> navigateToTopLevel(mainTabs[index].route) }
+                        )
                     }
                 }
             }
@@ -489,30 +500,11 @@ fun MundiAppShell(
                     .consumeWindowInsets(innerPadding)
             ) {
                 if (showMainNav && useRail) {
-                    NavigationRail {
-                        mainTabs.forEach { tab ->
-                            val selected = when (tab.route) {
-                                is HomeRoute -> currentDestination?.hasRoute<HomeRoute>() == true
-                                is MapsRoute -> currentDestination?.hasRoute<MapsRoute>() == true
-                                is DiscoverRoute -> currentDestination?.hasRoute<DiscoverRoute>() == true
-                                is FavoritesRoute -> currentDestination?.hasRoute<FavoritesRoute>() == true
-                                is ProfileRoute -> currentDestination?.hasRoute<ProfileRoute>() == true
-                                else -> false
-                            }
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = { navigateToTopLevel(tab.route) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label
-                                    )
-                                },
-                                label = { Text(tab.label) },
-                                modifier = Modifier.testTag(tab.testTag)
-                            )
-                        }
-                    }
+                    GlassNavigationRail(
+                        items = glassNavItems,
+                        selectedIndex = selectedNavIndex,
+                        onSelect = { index -> navigateToTopLevel(mainTabs[index].route) }
+                    )
                 }
 
                 NavHost(

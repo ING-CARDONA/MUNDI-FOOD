@@ -176,7 +176,7 @@ fun MundiBrandHeader(modifier: Modifier = Modifier) {
             painter = painterResource(id = R.drawable.mundi_food_logo),
             contentDescription = "Logotipo MUNDI FOOD",
             modifier = Modifier
-                .size(42.dp)
+                .size(38.dp)
                 .clip(CircleShape),
             contentScale = ContentScale.Crop
         )
@@ -184,7 +184,7 @@ fun MundiBrandHeader(modifier: Modifier = Modifier) {
         Column {
             Text(
                 text = "MUNDI FOOD",
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
@@ -272,7 +272,8 @@ fun OpenStatusChip(isOpen: Boolean, label: String, modifier: Modifier = Modifier
     Surface(
         modifier = modifier,
         color = bg,
-        shape = RoundedCornerShape(50)
+        shape = RoundedCornerShape(50),
+        border = glassBorder()
     ) {
         Text(
             text = label,
@@ -296,32 +297,53 @@ fun CategoryPillRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
-            FilterChip(
-                selected = selectedCategory == null,
+            Surface(
                 onClick = { onSelectCategory(null) },
-                label = { Text("Todas") },
+                shape = RoundedCornerShape(50),
+                color = if (selectedCategory == null) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                else Color.White.copy(alpha = 0.55f),
+                border = glassBorder(),
                 modifier = Modifier.testTag("category_chip_all")
-            )
+            ) {
+                Text(
+                    text = "Todas",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selectedCategory == null) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
+                )
+            }
         }
         items(GastronomyCategory.entries) { cat ->
             val selected = selectedCategory == cat.label
-            FilterChip(
-                selected = selected,
+            Surface(
                 onClick = { onSelectCategory(if (selected) null else cat.label) },
-                label = { Text(cat.label) },
-                leadingIcon = {
+                shape = RoundedCornerShape(50),
+                color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                else Color.White.copy(alpha = 0.55f),
+                border = glassBorder(),
+                modifier = Modifier.testTag("category_chip_${cat.name.lowercase()}")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Icon(
                         imageVector = categoryIcon(cat.label),
                         contentDescription = null,
+                        tint = if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp)
                     )
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ),
-                modifier = Modifier.testTag("category_chip_${cat.name.lowercase()}")
-            )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = cat.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }
@@ -347,16 +369,16 @@ fun EstablishmentCard(
             .fillMaxWidth()
             .testTag("establishment_card_${establishment.id}")
             .clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = glassTint()),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = glassBorder()
     ) {
         Column {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(168.dp)
+                    .height(152.dp)
             ) {
                 FoodVisualImage(
                     imageUrl = establishment.coverImageUrl,
@@ -572,9 +594,9 @@ fun EstablishmentCard(
 fun MenuItemRow(item: MenuItem, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = glassTint()),
+        border = glassBorder()
     ) {
         Row(
             modifier = Modifier
@@ -650,8 +672,9 @@ fun EmptyStateCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = glassTint()),
+        border = glassBorder()
     ) {
         Column(
             modifier = Modifier
