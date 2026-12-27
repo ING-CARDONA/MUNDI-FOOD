@@ -1,7 +1,7 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -31,18 +31,13 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -55,8 +50,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.model.Establishment
@@ -66,7 +62,17 @@ import com.example.core.model.ReservationStatus
 import com.example.core.model.UiState
 import com.example.core.util.Formatters
 import com.example.ui.components.EmptyStateCard
+import com.example.ui.components.GlassCard
+import com.example.ui.components.GlassPill
+import com.example.ui.components.GlassSegmentControl
+import com.example.ui.components.glassBorder
 import com.example.ui.navigation.MundiMainViewModel
+
+private enum class BusinessSection(val label: String) {
+    LOCALES("Locales"),
+    OFERTAS("Ofertas"),
+    RESERVAS("Reservas")
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,7 +93,7 @@ fun BusinessScreen(
     val myPromotions = (promotionsState as? UiState.Success)?.data ?: emptyList()
     val myReservations = (reservationsState as? UiState.Success)?.data ?: emptyList()
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var section by remember { mutableStateOf(BusinessSection.LOCALES) }
     var editingEstablishment by remember { mutableStateOf<Establishment?>(null) }
     var showCreateEstablishment by remember { mutableStateOf(false) }
     var menuScheduleTarget by remember { mutableStateOf<Establishment?>(null) }
@@ -212,14 +218,11 @@ fun BusinessScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text(profile?.companyName?.takeIf { it.isNotBlank() } ?: "Portal Empresarial")
-                        Text(
-                            text = if (isBusiness) "Cuenta Empresa activa" else "Configura tu cuenta Empresa",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                    Text(
+                        text = profile?.companyName?.takeIf { it.isNotBlank() } ?: "Portal Empresarial",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.minimumInteractiveComponentSize()) {
@@ -228,7 +231,7 @@ fun BusinessScreen(
                 },
                 actions = {
                     TextButton(onClick = { showActivateEmpresaSheet = true }) {
-                        Text(if (isBusiness) "Datos empresa" else "Activar")
+                        Text(if (isBusiness) "Datos" else "Activar")
                     }
                 }
             )
@@ -245,7 +248,7 @@ fun BusinessScreen(
                 EmptyStateCard(
                     icon = Icons.Filled.Storefront,
                     title = "Activa tu Cuenta Empresa",
-                    description = "Registra tu marca o razón social para publicar tus locales gastronómicos, gestionar menús en COP, lanzar promociones y atender reservas.",
+                    description = "Registra tu marca o razón social para publicar tus locales, gestionar menús en COP, lanzar promociones y atender reservas.",
                     actionLabel = "Activar cuenta Empresa",
                     onAction = { showActivateEmpresaSheet = true }
                 )
@@ -253,375 +256,350 @@ fun BusinessScreen(
             return@Scaffold
         }
 
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(innerPadding),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            TabRow(selectedTabIndex = selectedTab) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = { Text("Locales (${myEstablishments.size})") }
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = { Text("Ofertas (${myPromotions.size})") }
-                )
-                Tab(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    text = { Text("Reservas (${myReservations.size})") }
-                )
-            }
-
-            when (selectedTab) {
-                0 -> BusinessEstablishmentsTab(
-                    establishments = myEstablishments,
-                    onAddNew = { showCreateEstablishment = true },
-                    onOpenDetail = onOpenEstablishment,
-                    onEdit = { editingEstablishment = it },
-                    onEditMenu = { menuScheduleTarget = it },
-                    onCreatePromo = { promoTargetEstablishment = it },
-                    onTogglePublished = { viewModel.toggleEstablishmentPublished(it) },
-                    onDelete = { deleteTargetEstablishment = it }
-                )
-
-                1 -> BusinessPromotionsTab(
-                    establishments = myEstablishments,
-                    promotions = myPromotions,
-                    onAddPromo = { est -> promoTargetEstablishment = est },
-                    onDeletePromo = { viewModel.deleteBusinessPromotion(it.id) },
-                    onGoToLocals = { selectedTab = 0 }
-                )
-
-                2 -> BusinessReservationsTab(
-                    reservations = myReservations,
-                    onUpdateStatus = { res, status, note ->
-                        viewModel.manageReservationStatus(res, status, note)
-                    }
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun BusinessEstablishmentsTab(
-    establishments: List<Establishment>,
-    onAddNew: () -> Unit,
-    onOpenDetail: (String) -> Unit,
-    onEdit: (Establishment) -> Unit,
-    onEditMenu: (Establishment) -> Unit,
-    onCreatePromo: (Establishment) -> Unit,
-    onTogglePublished: (Establishment) -> Unit,
-    onDelete: (Establishment) -> Unit
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            Button(
-                onClick = onAddNew,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .minimumInteractiveComponentSize()
-                    .testTag("business_new_establishment_button")
-            ) {
-                Icon(Icons.Filled.AddBusiness, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Registrar nuevo local")
-            }
-        }
-
-        if (establishments.isEmpty()) {
             item {
-                EmptyStateCard(
-                    icon = Icons.Filled.Storefront,
-                    title = "Aún no tienes locales registrados",
-                    description = "Publica tu primer restaurante, cafetería, panadería o negocio gastronómico para que aparezca en Inicio, Descubre y Google Maps."
-                )
-            }
-        } else {
-            items(establishments, key = { "biz_est_${it.id}" }) { est ->
-                Card(
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-                ) {
-                    Column(
+                GlassCard {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(est.name, style = MaterialTheme.typography.titleLarge)
-                                Text(
-                                    text = "${est.category} · ${est.neighborhood}, ${est.city}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Surface(
-                                color = if (est.published) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                shape = RoundedCornerShape(50)
-                            ) {
-                                Text(
-                                    text = if (est.published) "Publicado" else "Pausado",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (est.published) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = "${est.menuItems.size} platos en menú · Promedio ${Formatters.formatCop(est.averagePriceCop)} · ${if (est.supportsReservations) "Con reservas" else "Sin reservas"}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            OutlinedButton(onClick = { onOpenDetail(est.id) }) {
-                                Text("Ver ficha")
-                            }
-                            OutlinedButton(onClick = { onEdit(est) }) {
-                                Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Editar")
-                            }
-                            OutlinedButton(onClick = { onEditMenu(est) }) {
-                                Icon(Icons.Filled.RestaurantMenu, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Menú y horarios")
-                            }
-                            OutlinedButton(onClick = { onCreatePromo(est) }) {
-                                Icon(Icons.Filled.LocalOffer, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Nueva oferta")
-                            }
-                            OutlinedButton(onClick = { onTogglePublished(est) }) {
-                                Icon(
-                                    imageVector = if (est.published) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(if (est.published) "Pausar" else "Publicar")
-                            }
-                            TextButton(onClick = { onDelete(est) }) {
-                                Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Eliminar", color = MaterialTheme.colorScheme.error)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BusinessPromotionsTab(
-    establishments: List<Establishment>,
-    promotions: List<Promotion>,
-    onAddPromo: (Establishment) -> Unit,
-    onDeletePromo: (Promotion) -> Unit,
-    onGoToLocals: () -> Unit
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (establishments.isEmpty()) {
-            item {
-                EmptyStateCard(
-                    icon = Icons.Filled.LocalOffer,
-                    title = "Registra un local primero",
-                    description = "Necesitas tener al menos un establecimiento registrado para publicar promociones y ofertas.",
-                    actionLabel = "Ir a Mis Locales",
-                    onAction = onGoToLocals
-                )
-            }
-        } else {
-            item {
-                Button(
-                    onClick = { onAddPromo(establishments.first()) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .testTag("business_new_promo_button")
-                ) {
-                    Icon(Icons.Filled.LocalOffer, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Crear promoción para ${establishments.first().name}")
-                }
-            }
-
-            if (promotions.isEmpty()) {
-                item {
-                    EmptyStateCard(
-                        icon = Icons.Filled.LocalOffer,
-                        title = "Sin promociones activas",
-                        description = "Crea descuentos o combos especiales en COP para atraer más clientes a tus locales."
-                    )
-                }
-            } else {
-                items(promotions, key = { "biz_promo_${it.id}" }) { promo ->
-                    Card(
-                        shape = MaterialTheme.shapes.medium,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    text = "${promo.discountBadge} · ${promo.establishmentName}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(promo.title, style = MaterialTheme.typography.titleMedium)
-                                Text(promo.description, style = MaterialTheme.typography.bodySmall)
-                                Text(
-                                    text = promo.validUntilLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            IconButton(onClick = { onDeletePromo(promo) }) {
-                                Icon(Icons.Filled.Delete, contentDescription = "Eliminar promoción", tint = MaterialTheme.colorScheme.error)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun BusinessReservationsTab(
-    reservations: List<Reservation>,
-    onUpdateStatus: (Reservation, ReservationStatus, String?) -> Unit
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (reservations.isEmpty()) {
-            item {
-                EmptyStateCard(
-                    icon = Icons.AutoMirrored.Filled.EventNote,
-                    title = "Sin reservas recibidas",
-                    description = "Cuando un usuario solicite una reserva en uno de tus locales, aparecerá aquí para que puedas confirmarla o rechazarla."
-                )
-            }
-        } else {
-            items(reservations, key = { "biz_res_${it.id}" }) { res ->
-                val status = ReservationStatus.fromRaw(res.status)
-                Card(
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(res.establishmentName, style = MaterialTheme.typography.titleMedium)
-                            Surface(
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                shape = RoundedCornerShape(50)
-                            ) {
-                                Text(
-                                    text = status.label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                        Text(
-                            text = "${res.dateLabel} · ${res.timeLabel} · ${res.partySize} personas",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        if (!res.notes.isNullOrBlank()) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Nota del cliente: ${res.notes}",
+                                text = profile?.companyName ?: "Mi Negocio",
+                                style = MaterialTheme.typography.headlineSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = if (isBusiness) "Cuenta Empresa activa" else "Vista administrador",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        if (status == ReservationStatus.PENDIENTE || status == ReservationStatus.CONFIRMADA) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (status == ReservationStatus.PENDIENTE) {
-                                    FilterChip(
-                                        selected = false,
-                                        onClick = {
-                                            onUpdateStatus(
-                                                res,
-                                                ReservationStatus.CONFIRMADA,
-                                                "Reserva confirmada directamente por el establecimiento."
-                                            )
-                                        },
-                                        label = { Text("Confirmar") }
-                                    )
-                                    FilterChip(
-                                        selected = false,
-                                        onClick = {
-                                            onUpdateStatus(
-                                                res,
-                                                ReservationStatus.RECHAZADA,
-                                                "Sin disponibilidad en el horario solicitado."
-                                            )
-                                        },
-                                        label = { Text("Rechazar") }
-                                    )
-                                }
-                                FilterChip(
-                                    selected = false,
-                                    onClick = {
-                                        onUpdateStatus(
-                                            res,
-                                            ReservationStatus.COMPLETADA,
-                                            "Visita completada."
-                                        )
-                                    },
-                                    label = { Text("Completada") }
+                        GlassPill(
+                            text = if (isBusiness) "Empresa" else "Admin",
+                            highlighted = true
+                        )
+                    }
+                }
+            }
+
+            item {
+                GlassSegmentControl(
+                    options = BusinessSection.entries.map { "${it.label} (${sectionCount(it, myEstablishments.size, myPromotions.size, myReservations.size)})" },
+                    selectedIndex = section.ordinal,
+                    onSelect = { section = BusinessSection.entries[it] }
+                )
+            }
+
+            when (section) {
+                BusinessSection.LOCALES -> {
+                    item {
+                        Button(
+                            onClick = { showCreateEstablishment = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("business_new_establishment_button")
+                        ) {
+                            Icon(Icons.Filled.AddBusiness, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Registrar nuevo local")
+                        }
+                    }
+                    if (myEstablishments.isEmpty()) {
+                        item {
+                            EmptyStateCard(
+                                icon = Icons.Filled.Storefront,
+                                title = "Aún no tienes locales",
+                                description = "Publica tu primer restaurante, cafetería o negocio gastronómico para que aparezca en Inicio, Descubre y el Mapa."
+                            )
+                        }
+                    } else {
+                        items(myEstablishments, key = { "biz_est_${it.id}" }) { est ->
+                            BusinessEstablishmentCard(
+                                establishment = est,
+                                onOpenDetail = { onOpenEstablishment(est.id) },
+                                onEdit = { editingEstablishment = est },
+                                onEditMenu = { menuScheduleTarget = est },
+                                onCreatePromo = { promoTargetEstablishment = est },
+                                onTogglePublished = { viewModel.toggleEstablishmentPublished(est) },
+                                onDelete = { deleteTargetEstablishment = est }
+                            )
+                        }
+                    }
+                }
+
+                BusinessSection.OFERTAS -> {
+                    if (myEstablishments.isEmpty()) {
+                        item {
+                            EmptyStateCard(
+                                icon = Icons.Filled.LocalOffer,
+                                title = "Registra un local primero",
+                                description = "Necesitas al menos un establecimiento para publicar promociones y ofertas.",
+                                actionLabel = "Ir a Locales",
+                                onAction = { section = BusinessSection.LOCALES }
+                            )
+                        }
+                    } else {
+                        item {
+                            Button(
+                                onClick = { promoTargetEstablishment = myEstablishments.first() },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("business_new_promo_button")
+                            ) {
+                                Icon(Icons.Filled.LocalOffer, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Crear promoción")
+                            }
+                        }
+                        if (myPromotions.isEmpty()) {
+                            item {
+                                EmptyStateCard(
+                                    icon = Icons.Filled.LocalOffer,
+                                    title = "Sin promociones activas",
+                                    description = "Crea descuentos o combos especiales en COP para atraer más clientes."
+                                )
+                            }
+                        } else {
+                            items(myPromotions, key = { "biz_promo_${it.id}" }) { promo ->
+                                BusinessPromotionCard(
+                                    promotion = promo,
+                                    onDelete = { viewModel.deleteBusinessPromotion(promo.id) }
                                 )
                             }
                         }
                     }
+                }
+
+                BusinessSection.RESERVAS -> {
+                    if (myReservations.isEmpty()) {
+                        item {
+                            EmptyStateCard(
+                                icon = Icons.AutoMirrored.Filled.EventNote,
+                                title = "Sin reservas recibidas",
+                                description = "Cuando un usuario solicite una reserva en uno de tus locales, aparecerá aquí para confirmarla o rechazarla."
+                            )
+                        }
+                    } else {
+                        items(myReservations, key = { "biz_res_${it.id}" }) { res ->
+                            BusinessReservationCard(
+                                reservation = res,
+                                onUpdateStatus = { status, note ->
+                                    viewModel.manageReservationStatus(res, status, note)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun sectionCount(section: BusinessSection, est: Int, promos: Int, res: Int): Int =
+    when (section) {
+        BusinessSection.LOCALES -> est
+        BusinessSection.OFERTAS -> promos
+        BusinessSection.RESERVAS -> res
+    }
+
+@Composable
+private fun BusinessEstablishmentCard(
+    establishment: Establishment,
+    onOpenDetail: () -> Unit,
+    onEdit: () -> Unit,
+    onEditMenu: () -> Unit,
+    onCreatePromo: () -> Unit,
+    onTogglePublished: () -> Unit,
+    onDelete: () -> Unit
+) {
+    GlassCard {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = establishment.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${establishment.category} · ${establishment.neighborhood.ifBlank { establishment.city }}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                GlassPill(
+                    text = if (establishment.published) "Publicado" else "Pausado",
+                    highlighted = establishment.published
+                )
+            }
+
+            Text(
+                text = "${establishment.menuItems.size} platos · Promedio ${Formatters.formatCop(establishment.averagePriceCop)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                CompactAction(Modifier.weight(1f), Icons.Filled.Visibility, "Ver ficha", onOpenDetail)
+                CompactAction(Modifier.weight(1f), Icons.Filled.Edit, "Editar local", onEdit)
+                CompactAction(Modifier.weight(1f), Icons.Filled.RestaurantMenu, "Menú y horarios", onEditMenu)
+                CompactAction(Modifier.weight(1f), Icons.Filled.LocalOffer, "Nueva oferta", onCreatePromo)
+                CompactAction(
+                    modifier = Modifier.weight(1f),
+                    icon = if (establishment.published) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                    label = if (establishment.published) "Pausar local" else "Publicar local",
+                    onClick = onTogglePublished
+                )
+                CompactAction(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Filled.Delete,
+                    label = "Eliminar local",
+                    onClick = onDelete,
+                    error = true
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactAction(
+    modifier: Modifier = Modifier,
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    error: Boolean = false
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .minimumInteractiveComponentSize(),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        border = glassBorder()
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun BusinessPromotionCard(
+    promotion: Promotion,
+    onDelete: () -> Unit
+) {
+    GlassCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                GlassPill(text = "${promotion.discountBadge} · ${promotion.establishmentName}", highlighted = true)
+                Text(promotion.title, style = MaterialTheme.typography.titleMedium)
+                Text(promotion.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = promotion.validUntilLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(onClick = onDelete, modifier = Modifier.minimumInteractiveComponentSize()) {
+                Icon(Icons.Filled.Delete, contentDescription = "Eliminar promoción", tint = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BusinessReservationCard(
+    reservation: Reservation,
+    onUpdateStatus: (ReservationStatus, String?) -> Unit
+) {
+    val status = ReservationStatus.fromRaw(reservation.status)
+    GlassCard {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(reservation.establishmentName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                GlassPill(text = status.label, highlighted = status == ReservationStatus.CONFIRMADA)
+            }
+            Text(
+                text = "${reservation.dateLabel} · ${reservation.timeLabel} · ${reservation.partySize} personas",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            if (!reservation.notes.isNullOrBlank()) {
+                Text(
+                    text = "Nota: ${reservation.notes}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (status == ReservationStatus.PENDIENTE || status == ReservationStatus.CONFIRMADA) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (status == ReservationStatus.PENDIENTE) {
+                        FilterChip(
+                            selected = false,
+                            onClick = {
+                                onUpdateStatus(
+                                    ReservationStatus.CONFIRMADA,
+                                    "Reserva confirmada directamente por el establecimiento."
+                                )
+                            },
+                            label = { Text("Confirmar") }
+                        )
+                        FilterChip(
+                            selected = false,
+                            onClick = {
+                                onUpdateStatus(
+                                    ReservationStatus.RECHAZADA,
+                                    "Sin disponibilidad en el horario solicitado."
+                                )
+                            },
+                            label = { Text("Rechazar") }
+                        )
+                    }
+                    FilterChip(
+                        selected = false,
+                        onClick = { onUpdateStatus(ReservationStatus.COMPLETADA, "Visita completada.") },
+                        label = { Text("Completada") }
+                    )
                 }
             }
         }
