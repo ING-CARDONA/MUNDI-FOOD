@@ -1,12 +1,82 @@
 [
   {
-    "versionCode": 114,
+    "versionName": "1.0.15",
+    "apkUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/download/v1.0.15/mundi-food-v1.0.15.apk",
+    "releaseNotes": "feat(site): GitHub Pages download page auto-synced with OTA releases",
+    "sha256": "adab75f33abf2ba941e4fc826caa54f19b1dad505ed1a17edb6847444988f768",
+    "publishedAt": "2026-12-27T18:19:48Z",
+    "htmlUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/tag/v1.0.15"
+  },
+  {
     "versionName": "1.0.14",
     "apkUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/download/v1.0.14/mundi-food-v1.0.14.apk",
     "releaseNotes": "feat(home): calmer minimal glass home with unified discovery and translucent onboarding cards",
     "sha256": "6fa362f3d4db93e519392fa3c27eb22d27ea230e1424900d37129f33b3f71e17",
-    "forceUpdate": false,
     "publishedAt": "2026-12-27T18:05:26Z",
     "htmlUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/tag/v1.0.14"
+  },
+  {
+    "versionName": "1.0.13",
+    "apkUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/download/v1.0.13/mundi-food-v1.0.13.apk",
+    "releaseNotes": "feat(business): paid plans (Gratis/Pro/Premium), payment requests, plan limits and admin activation",
+    "sha256": "d99b41f62f281fdb3a466e726ce92bb2c3947f5c95a6a9291850e9c9b349f8ed",
+    "publishedAt": "2026-12-27T18:00:22Z",
+    "htmlUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/tag/v1.0.13"
+  },
+  {
+    "versionName": "1.0.12",
+    "apkUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/download/v1.0.12/mundi-food-v1.0.12.apk",
+    "releaseNotes": "feat(business): minimal glass portal with segmented sections and compact cards",
+    "sha256": "fbab6306f579138dc1308a61c7cbc57d748860fa4dd55485dc3118223a4e93ec",
+    "publishedAt": "2026-12-27T17:48:01Z",
+    "htmlUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/tag/v1.0.12"
+  },
+  {
+    "versionName": "1.0.11",
+    "apkUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/download/v1.0.11/mundi-food-v1.0.11.apk",
+    "releaseNotes": "feat(profile): minimal glass profile with tabbed account, preferences and system sections",
+    "sha256": "f5ae67109c11b64bd9ae773d30eda6ce0f1dbcd9adb142b54fa80c14109ef9b3",
+    "publishedAt": "2026-12-27T17:42:04Z",
+    "htmlUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/tag/v1.0.11"
+  },
+  {
+    "versionName": "1.0.10",
+    "apkUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/download/v1.0.10/mundi-food-v1.0.10.apk",
+    "releaseNotes": "feat(ui): liquid-glass navigation, branded splash screen and calmer cards",
+    "sha256": "cdc2bf511519405413f1f2cfae92600921079df18c3c0bc94878559995ca8f48",
+    "publishedAt": "2026-12-27T17:36:54Z",
+    "htmlUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/tag/v1.0.10"
+  },
+  {
+    "versionName": "1.0.9",
+    "apkUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/download/v1.0.9/mundi-food-v1.0.9.apk",
+    "releaseNotes": "fix(maps): compact header and use updated 2026 OSM tile layers",
+    "sha256": "0f5628f295bf4d02dffb64c4c7b29e4951e0aa755f14a1dc9a1c45733eb64e08",
+    "publishedAt": "2026-12-27T01:46:17Z",
+    "htmlUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/tag/v1.0.9"
+  },
+  {
+    "versionName": "1.0.8",
+    "apkUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/download/v1.0.8/mundi-food-v1.0.8.apk",
+    "releaseNotes": "chore(firebase): update google-services.json with OTA keystore OAuth client",
+    "sha256": "cee5a65b6ef8b39ef406cec75eb104603d58530029056c72abf5b1859773ed4c",
+    "publishedAt": "2026-12-27T01:18:09Z",
+    "htmlUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/tag/v1.0.8"
+  },
+  {
+    "versionName": "1.0.7",
+    "apkUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/download/v1.0.7/mundi-food-v1.0.7.apk",
+    "releaseNotes": "fix(ota): check latest.json via release CDN to avoid GitHub API rate limit",
+    "sha256": "6a96e1581d57f367e1a167e70a701dafc48235ad09a62ae0f493ba91bbfd2bd7",
+    "publishedAt": "2026-12-24T19:38:14Z",
+    "htmlUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/tag/v1.0.7"
+  },
+  {
+    "versionName": "1.0.6",
+    "apkUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/download/v1.0.6/mundi-food-v1.0.6.apk",
+    "releaseNotes": "fix(ota): share ota.keystore between local and CI builds for in-place upgrades",
+    "sha256": "f4105524db2e622b295b79d6c35e58aad84b1fdaa47932a2e6babc7f872c14e3",
+    "publishedAt": "2026-12-24T19:33:44Z",
+    "htmlUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/tag/v1.0.6"
   }
 ]
