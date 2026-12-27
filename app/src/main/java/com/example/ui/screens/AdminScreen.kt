@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.model.BusinessPlan
 import com.example.core.model.GastronomyCategory
 import com.example.core.model.ReservationStatus
 import com.example.core.model.UiState
@@ -62,6 +63,7 @@ fun AdminScreen(
     val currentRelease by viewModel.appRelease.collectAsStateWithLifecycle()
     val savedGithubRepo by viewModel.githubUpdateRepo.collectAsStateWithLifecycle()
     val isFetchingGithub by viewModel.isFetchingGithubAdmin.collectAsStateWithLifecycle()
+    val pendingSubscriptions by viewModel.pendingBusinessSubscriptions.collectAsStateWithLifecycle()
 
     var githubRepoInput by remember { mutableStateOf("") }
     var releaseCodeText by remember { mutableStateOf((viewModel.currentVersionCode + 1).toString()) }
@@ -397,6 +399,62 @@ fun AdminScreen(
                             Icon(Icons.Filled.AddBusiness, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Publicar establecimiento")
+                        }
+                    }
+                }
+            }
+
+            item {
+                Card(shape = MaterialTheme.shapes.large) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Solicitudes de planes de pago", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            text = "Confirma la referencia de pago y activa el plan del negocio. Las solicitudes pendientes también aparecen aquí en tiempo real.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (pendingSubscriptions.isEmpty()) {
+                            Text(
+                                text = "No hay solicitudes pendientes.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            pendingSubscriptions.forEach { sub ->
+                                val requested = BusinessPlan.fromRaw(sub.plan)
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                    Text(
+                                        text = "Negocio: ${sub.userId.take(12)}…  ·  Plan ${requested.label}",
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Text(
+                                        text = "Referencia de pago: ${sub.paymentReference.orEmpty()}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(
+                                            onClick = { viewModel.activateBusinessPlan(sub.userId, requested) },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text("Activar ${requested.label}")
+                                        }
+                                        OutlinedButton(
+                                            onClick = { viewModel.rejectBusinessPlan(sub.userId) },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text("Rechazar")
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

@@ -55,6 +55,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.model.BusinessPlanRules
+import com.example.core.model.isPending
 import com.example.core.model.Establishment
 import com.example.core.model.Promotion
 import com.example.core.model.Reservation
@@ -71,7 +73,8 @@ import com.example.ui.navigation.MundiMainViewModel
 private enum class BusinessSection(val label: String) {
     LOCALES("Locales"),
     OFERTAS("Ofertas"),
-    RESERVAS("Reservas")
+    RESERVAS("Reservas"),
+    PLAN("Plan")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,6 +90,8 @@ fun BusinessScreen(
     val promotionsState by viewModel.myBusinessPromotionsState.collectAsStateWithLifecycle()
     val reservationsState by viewModel.businessReservationsState.collectAsStateWithLifecycle()
     val locationState by viewModel.locationState.collectAsStateWithLifecycle()
+    val activePlan by viewModel.activeBusinessPlan.collectAsStateWithLifecycle()
+    val subscription by viewModel.businessSubscription.collectAsStateWithLifecycle()
 
     val profile = (profileState as? UiState.Success)?.data
     val myEstablishments = (establishmentsState as? UiState.Success)?.data ?: emptyList()
@@ -286,7 +291,8 @@ fun BusinessScreen(
                             )
                         }
                         GlassPill(
-                            text = if (isBusiness) "Empresa" else "Admin",
+                            text = if (subscription.isPending()) "Plan en revisión"
+                            else "Plan ${activePlan.label}",
                             highlighted = true
                         )
                     }
@@ -295,7 +301,10 @@ fun BusinessScreen(
 
             item {
                 GlassSegmentControl(
-                    options = BusinessSection.entries.map { "${it.label} (${sectionCount(it, myEstablishments.size, myPromotions.size, myReservations.size)})" },
+                    options = BusinessSection.entries.map { section ->
+                        if (section == BusinessSection.PLAN) section.label
+                        else "${section.label} (${sectionCount(section, myEstablishments.size, myPromotions.size, myReservations.size)})"
+                    },
                     selectedIndex = section.ordinal,
                     onSelect = { section = BusinessSection.entries[it] }
                 )
@@ -305,7 +314,18 @@ fun BusinessScreen(
                 BusinessSection.LOCALES -> {
                     item {
                         Button(
-                            onClick = { showCreateEstablishment = true },
+                            onClick = {
+                                if (BusinessPlanRules.canAddEstablishment(
+                                        activePlan,
+                                        myEstablishments.size,
+                                        viewModel.isAdmin
+                                    )
+                                ) {
+                                    showCreateEstablishment = true
+                                } else {
+                                    section = BusinessSection.PLAN
+                                }
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .minimumInteractiveComponentSize()
@@ -353,7 +373,18 @@ fun BusinessScreen(
                     } else {
                         item {
                             Button(
-                                onClick = { promoTargetEstablishment = myEstablishments.first() },
+                                onClick = {
+                                    if (BusinessPlanRules.canAddPromotion(
+                                            activePlan,
+                                            myPromotions.size,
+                                            viewModel.isAdmin
+                                        )
+                                    ) {
+                                        promoTargetEstablishment = myEstablishments.first()
+                                    } else {
+                                        section = BusinessSection.PLAN
+                                    }
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .minimumInteractiveComponentSize()
@@ -403,6 +434,16 @@ fun BusinessScreen(
                         }
                     }
                 }
+
+                BusinessSection.PLAN -> {
+                    item {
+                        BusinessPlansContent(
+                            viewModel = viewModel,
+                            establishmentCount = myEstablishments.size,
+                            promotionCount = myPromotions.size
+                        )
+                    }
+                }
             }
         }
     }
@@ -413,6 +454,7 @@ private fun sectionCount(section: BusinessSection, est: Int, promos: Int, res: I
         BusinessSection.LOCALES -> est
         BusinessSection.OFERTAS -> promos
         BusinessSection.RESERVAS -> res
+        BusinessSection.PLAN -> 0
     }
 
 @Composable

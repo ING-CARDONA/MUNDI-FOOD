@@ -3,6 +3,9 @@ package com.example.core.data
 import android.content.Context
 import com.example.R
 import com.example.core.model.AppReleaseInfo
+import com.example.core.model.BusinessPlan
+import com.example.core.model.BusinessSubscription
+import com.example.core.model.activePlan
 import com.example.core.model.ColombianCatalogSeed
 import com.example.core.model.DaySchedule
 import com.example.core.model.Establishment
@@ -28,6 +31,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -817,6 +821,17 @@ class MundiFirestoreRepository(
                 listOf(cleanCategory.lowercase(), cleanCity.lowercase(), cleanNeighborhood.lowercase())
             }.take(30)
 
+            val plan = if (isAdmin) {
+                BusinessPlan.PREMIUM
+            } else {
+                val subSnap = db.collection("businessSubscriptions").document(uid).get().await()
+                (subSnap.toObject(BusinessSubscription::class.java) ?: BusinessSubscription()).activePlan()
+            }
+            val verifiedByPlan = if (isAdmin) verifiedFlagForAdmin
+                else plan == BusinessPlan.PRO || plan == BusinessPlan.PREMIUM
+            val popularByPlan = if (isAdmin) popularFlagForAdmin
+                else plan == BusinessPlan.PREMIUM
+
             val docRef = db.collection("establishments").document(docId)
             val isUpdate = existingId != null && existingId.isNotBlank()
 
@@ -840,9 +855,9 @@ class MundiFirestoreRepository(
                     "reviewCount" to 0L,
                     "supportsReservations" to supportsReservations,
                     "directIntegration" to true,
-                    "verifiedFlag" to if (isAdmin) verifiedFlagForAdmin else false,
+                    "verifiedFlag" to verifiedByPlan,
                     "published" to published,
-                    "popularFlag" to if (isAdmin) popularFlagForAdmin else false,
+                    "popularFlag" to popularByPlan,
                     "newFlag" to true,
                     "coverImageUrl" to coverImageUrl.trim().take(500),
                     "schedule" to serializeSchedule(schedule),
@@ -875,10 +890,8 @@ class MundiFirestoreRepository(
                 )
                 companyName?.trim()?.take(120)?.ifBlank { null }?.let { updates["companyName"] = it }
                 whatsapp?.trim()?.take(40)?.ifBlank { null }?.let { updates["whatsapp"] = it }
-                if (isAdmin) {
-                    updates["verifiedFlag"] = verifiedFlagForAdmin
-                    updates["popularFlag"] = popularFlagForAdmin
-                }
+                updates["verifiedFlag"] = verifiedByPlan
+                updates["popularFlag"] = popularByPlan
                 docRef.update(updates).await()
             }
             Result.success(docId)
@@ -1093,6 +1106,7 @@ class MundiFirestoreRepository(
                 est.reference.delete().await()
             }
 
+            db.collection("businessSubscriptions").document(uid).delete().await()
             userRef.delete().await()
             try {
                 user.delete().await()
@@ -1104,6 +1118,151 @@ class MundiFirestoreRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    // --- BUSINESS PAID PLANS (businessSubscriptions/{uid}) ---
+    fun observeBusinessSubscription(userId: String): Flow<BusinessSubscription> = flow {
+        require(userId.isNotBlank())
+        val docRef = db.collection("businessSubscriptions").document(userId)
+        emitAll(
+            docRef.snapshots()
+                .map { snap ->
+                    if (snap.exists()) {
+                        snap.toObject(
+                            BusinessSubscription::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )?.copy(id = snap.id, userId = userId) ?: BusinessSubscription(userId = userId)
+                    } else {
+                        BusinessSubscription(userId = userId)
+                    }
+                }
+                .catch { error ->
+                    handleStreamError(error, OperationType.GET, docRef.path, userId)
+                    emit(BusinessSubscription(userId = userId))
+                }
+        )
+    }
+
+    fun observePendingBusinessSubscriptions(): Flow<List<BusinessSubscription>> = flow {
+        emitAll(
+            db.collection("businessSubscriptions")
+                .whereEqualTo("status", "pendiente")
+                .snapshots()
+                .map { snap ->
+                    snap.documents.mapNotNull { doc ->
+                        doc.toObject(
+                            BusinessSubscription::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )?.copy(id = doc.id)
+                    }
+                }
+                .catch { error ->
+                    handleStreamError(error, OperationType.GET, "businessSubscriptions/pendientes", auth.currentUser?.uid.orEmpty())
+                    emit(emptyList())
+                }
+        )
+    }
+
+    suspend fun requestBusinessPlan(
+        userId: String,
+        plan: BusinessPlan,
+        paymentReference: String
+    ): Result<Unit> {
+        val path = "businessSubscriptions/$userId"
+        return try {
+            require(userId.isNotBlank())
+            val ref = paymentReference.trim().take(80)
+            if (plan != BusinessPlan.GRATIS) {
+                require(ref.length >= 4) { "Ingresa la referencia de pago (mínimo 4 caracteres)." }
+            }
+            val payload = mutableMapOf<String, Any>(
+                "userId" to userId,
+                "plan" to plan.raw,
+                "status" to if (plan == BusinessPlan.GRATIS) "activo" else "pendiente",
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (plan == BusinessPlan.GRATIS) {
+                payload["paymentReference"] = FieldValue.delete()
+                payload["requestedAt"] = FieldValue.delete()
+                payload["activatedAt"] = FieldValue.serverTimestamp()
+                payload["activatedBy"] = "owner"
+            } else {
+                payload["paymentReference"] = ref
+                payload["requestedAt"] = FieldValue.serverTimestamp()
+                payload["activatedAt"] = FieldValue.delete()
+                payload["activatedBy"] = FieldValue.delete()
+            }
+            db.collection("businessSubscriptions").document(userId)
+                .set(payload, SetOptions.merge()).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun activateBusinessPlan(
+        userId: String,
+        plan: BusinessPlan,
+        adminUid: String
+    ): Result<Unit> {
+        val path = "businessSubscriptions/$userId"
+        return try {
+            require(userId.isNotBlank())
+            db.collection("businessSubscriptions").document(userId)
+                .set(
+                    mapOf(
+                        "userId" to userId,
+                        "plan" to plan.raw,
+                        "status" to "activo",
+                        "activatedAt" to FieldValue.serverTimestamp(),
+                        "activatedBy" to adminUid.take(120),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    ),
+                    SetOptions.merge()
+                ).await()
+
+            val owned = db.collection("establishments").whereEqualTo("ownerId", userId).get().await()
+            val verified = plan == BusinessPlan.PRO || plan == BusinessPlan.PREMIUM
+            val popular = plan == BusinessPlan.PREMIUM
+            for (doc in owned.documents) {
+                doc.reference.update(
+                    mapOf(
+                        "verifiedFlag" to verified,
+                        "popularFlag" to popular,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun rejectBusinessPlan(userId: String): Result<Unit> {
+        val path = "businessSubscriptions/$userId"
+        return try {
+            db.collection("businessSubscriptions").document(userId)
+                .set(
+                    mapOf(
+                        "status" to "rechazado",
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    ),
+                    SetOptions.merge()
+                ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
             Result.failure(e)
         }
     }

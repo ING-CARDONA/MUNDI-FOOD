@@ -20,6 +20,10 @@ import com.example.core.local.MundiDao
 import com.example.core.local.PreferencesDataStore
 import com.example.core.local.RecentSearchEntity
 import com.example.core.model.AppReleaseInfo
+import com.example.core.model.BusinessPlan
+import com.example.core.model.BusinessPlanRules
+import com.example.core.model.BusinessSubscription
+import com.example.core.model.activePlan
 import com.example.core.model.ColombianCatalogSeed
 import com.example.core.model.DaySchedule
 import com.example.core.model.DiscoverFeedTab
@@ -186,6 +190,21 @@ class MundiMainViewModel(
         .map { state -> (state as? UiState.Success)?.data?.accountType == "empresa" }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), false)
+
+    val businessSubscription: StateFlow<BusinessSubscription> =
+        repository.observeBusinessSubscription(currentUserId)
+            .catch { emit(BusinessSubscription(userId = currentUserId)) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), BusinessSubscription(userId = currentUserId))
+
+    val activeBusinessPlan: StateFlow<BusinessPlan> = businessSubscription
+        .map { it.activePlan() }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), BusinessPlan.GRATIS)
+
+    val pendingBusinessSubscriptions: StateFlow<List<BusinessSubscription>> =
+        repository.observePendingBusinessSubscriptions()
+            .catch { emit(emptyList()) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val favoritesState: StateFlow<UiState<List<FavoriteItem>>> =
         wrapStream(repository.observeFavorites(currentUserId), "favoritos")
@@ -771,6 +790,16 @@ class MundiMainViewModel(
         popularFlagForAdmin: Boolean = false,
         onSuccess: () -> Unit
     ) {
+        if (existingId == null && !isAdmin) {
+            val plan = activeBusinessPlan.value
+            val currentCount = (myBusinessEstablishmentsState.value as? UiState.Success)?.data?.size ?: 0
+            if (!BusinessPlanRules.canAddEstablishment(plan, currentCount)) {
+                _snackbarMessages.tryEmit(
+                    "Tu plan ${plan.label} permite ${BusinessPlanRules.limitLabel(plan.maxEstablishments)} locales. Mejora tu plan en la sección Plan."
+                )
+                return
+            }
+        }
         val companyName = (userProfileState.value as? UiState.Success)?.data?.companyName
         viewModelScope.launch {
             repository.saveBusinessEstablishment(
@@ -857,6 +886,16 @@ class MundiMainViewModel(
         originalPriceCop: Long?,
         onSuccess: () -> Unit
     ) {
+        if (!isAdmin) {
+            val plan = activeBusinessPlan.value
+            val currentCount = (myBusinessPromotionsState.value as? UiState.Success)?.data?.size ?: 0
+            if (!BusinessPlanRules.canAddPromotion(plan, currentCount)) {
+                _snackbarMessages.tryEmit(
+                    "Tu plan ${plan.label} permite ${BusinessPlanRules.limitLabel(plan.maxPromotions)} promociones. Mejora tu plan en la sección Plan."
+                )
+                return
+            }
+        }
         viewModelScope.launch {
             repository.createBusinessPromotion(
                 establishment = establishment,
@@ -881,6 +920,60 @@ class MundiMainViewModel(
             repository.deleteBusinessPromotion(promotionId)
                 .onSuccess { _snackbarMessages.tryEmit("Promoción eliminada") }
                 .onFailure { _snackbarMessages.tryEmit(friendlyFirestoreErrorMessage(it)) }
+        }
+    }
+
+    // --- PAID BUSINESS PLANS ---
+    fun requestBusinessPlan(
+        plan: BusinessPlan,
+        paymentReference: String,
+        onResult: (Boolean) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            repository.requestBusinessPlan(currentUserId, plan, paymentReference)
+                .onSuccess {
+                    _snackbarMessages.tryEmit(
+                        if (plan == BusinessPlan.GRATIS) "Plan Gratis activado"
+                        else "Solicitud de plan ${plan.label} registrada · pendiente de activación"
+                    )
+                    onResult(true)
+                }
+                .onFailure { error ->
+                    _snackbarMessages.tryEmit(error.localizedMessage ?: friendlyFirestoreErrorMessage(error))
+                    onResult(false)
+                }
+        }
+    }
+
+    fun activateBusinessPlan(
+        userId: String,
+        plan: BusinessPlan,
+        onResult: (Boolean) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            repository.activateBusinessPlan(userId, plan, currentUserId)
+                .onSuccess {
+                    _snackbarMessages.tryEmit("Plan ${plan.label} activado")
+                    onResult(true)
+                }
+                .onFailure {
+                    _snackbarMessages.tryEmit(friendlyFirestoreErrorMessage(it))
+                    onResult(false)
+                }
+        }
+    }
+
+    fun rejectBusinessPlan(userId: String, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            repository.rejectBusinessPlan(userId)
+                .onSuccess {
+                    _snackbarMessages.tryEmit("Solicitud rechazada")
+                    onResult(true)
+                }
+                .onFailure {
+                    _snackbarMessages.tryEmit(friendlyFirestoreErrorMessage(it))
+                    onResult(false)
+                }
         }
     }
 
