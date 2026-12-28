@@ -1,5 +1,13 @@
 [
   {
+    "versionName": "1.0.17",
+    "apkUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/download/v1.0.17/mundi-food-v1.0.17.apk",
+    "releaseNotes": "feat(ui): adapt reference food-app kit to ARCUS palette (banner, category tiles, auth providers, splash waves, kit radii)",
+    "sha256": "086548e34e13532a1c23419abadbd90df5bc42cda7db60236826772a822f4da6",
+    "publishedAt": "2026-12-28T19:41:28Z",
+    "htmlUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/tag/v1.0.17"
+  },
+  {
     "versionName": "1.0.16",
     "apkUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/download/v1.0.16/mundi-food-v1.0.16.apk",
     "releaseNotes": "feat(profile): remove editable GitHub repo option, OTA channel fixed to official repo",
@@ -70,13 +78,5 @@
     "sha256": "cee5a65b6ef8b39ef406cec75eb104603d58530029056c72abf5b1859773ed4c",
     "publishedAt": "2026-12-27T01:18:09Z",
     "htmlUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/tag/v1.0.8"
-  },
-  {
-    "versionName": "1.0.7",
-    "apkUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/download/v1.0.7/mundi-food-v1.0.7.apk",
-    "releaseNotes": "fix(ota): check latest.json via release CDN to avoid GitHub API rate limit",
-    "sha256": "6a96e1581d57f367e1a167e70a701dafc48235ad09a62ae0f493ba91bbfd2bd7",
-    "publishedAt": "2026-12-24T19:38:14Z",
-    "htmlUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/tag/v1.0.7"
   }
 ]

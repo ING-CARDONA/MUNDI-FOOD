@@ -1,8 +1,8 @@
 {
-  "versionCode": 116,
-  "versionName": "1.0.16",
-  "apkUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/download/v1.0.16/mundi-food-v1.0.16.apk",
-  "releaseNotes": "feat(profile): remove editable GitHub repo option, OTA channel fixed to official repo",
-  "sha256": "c75e2389100c2057d95134e3c15f0508425ee9ee21bd88d6d63fd7144ec03423",
+  "versionCode": 117,
+  "versionName": "1.0.17",
+  "apkUrl": "https://github.com/ING-CARDONA/MUNDI-FOOD/releases/download/v1.0.17/mundi-food-v1.0.17.apk",
+  "releaseNotes": "feat(ui): adapt reference food-app kit to ARCUS palette (banner, category tiles, auth providers, splash waves, kit radii)",
+  "sha256": "086548e34e13532a1c23419abadbd90df5bc42cda7db60236826772a822f4da6",
   "forceUpdate": false
 }
