@@ -124,7 +124,6 @@ fun ProfileScreen(
 
     val isBusiness by viewModel.isBusinessAccount.collectAsStateWithLifecycle()
     val appRelease by viewModel.effectiveRelease.collectAsStateWithLifecycle()
-    val githubRepo by viewModel.githubUpdateRepo.collectAsStateWithLifecycle()
     val isUpdateAvailable by viewModel.isUpdateAvailable.collectAsStateWithLifecycle()
     val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
     val updateDownloadState by viewModel.updateDownloadState.collectAsStateWithLifecycle()
@@ -489,10 +488,6 @@ fun ProfileScreen(
                             latestRelease = appRelease,
                             isUpdateAvailable = isUpdateAvailable,
                             isChecking = isCheckingUpdate,
-                            githubRepo = githubRepo,
-                            onSaveGithubRepo = { repoInput, onResult ->
-                                viewModel.saveGithubUpdateRepo(repoInput, onResult)
-                            },
                             onCheckUpdates = { viewModel.checkForAppUpdate(manual = true) },
                             onSyncAllLiveData = { viewModel.syncAllLiveData() },
                             onOpenUpdateDialog = { showManualUpdateDialog = true }

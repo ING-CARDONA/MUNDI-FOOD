@@ -149,8 +149,9 @@ class MundiMainViewModel(
     val appRelease: StateFlow<AppReleaseInfo?> = repository.observeAppRelease(currentUserId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), null)
 
-    val githubUpdateRepo: StateFlow<String> = prefs.githubUpdateRepo
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), PreferencesDataStore.DEFAULT_GITHUB_UPDATE_REPO)
+    // The OTA repository is fixed to the official MUNDI FOOD release channel.
+    val githubUpdateRepo: StateFlow<String> =
+        MutableStateFlow(PreferencesDataStore.DEFAULT_GITHUB_UPDATE_REPO).asStateFlow()
 
     private val _githubLatestRelease = MutableStateFlow<AppReleaseInfo?>(null)
 
@@ -498,13 +499,7 @@ class MundiMainViewModel(
             }
         }
         viewModelScope.launch {
-            prefs.githubUpdateRepo.distinctUntilChanged().collect { repo ->
-                if (repo.isNotBlank()) {
-                    checkGithubReleaseSilently(repo)
-                } else {
-                    _githubLatestRelease.value = null
-                }
-            }
+            checkGithubReleaseSilently(PreferencesDataStore.DEFAULT_GITHUB_UPDATE_REPO)
         }
         refreshLocation()
     }
@@ -1007,41 +1002,11 @@ class MundiMainViewModel(
             }
     }
 
-    fun saveGithubUpdateRepo(
-        input: String,
-        onResult: (Result<String>) -> Unit = {}
-    ) {
-        val trimmed = input.trim()
-        if (trimmed.isEmpty()) {
-            viewModelScope.launch {
-                prefs.saveGithubUpdateRepo("")
-                _githubLatestRelease.value = null
-                _snackbarMessages.tryEmit("Repositorio de GitHub desvinculado.")
-                onResult(Result.success(""))
-            }
-            return
-        }
-
-        val normalizedResult = GitHubReleaseClient.normalizeRepoSlug(trimmed)
-        normalizedResult.fold(
-            onSuccess = { slug ->
-                viewModelScope.launch {
-                    prefs.saveGithubUpdateRepo(slug)
-                    _snackbarMessages.tryEmit("Repositorio vinculado: $slug")
-                    onResult(Result.success(slug))
-                    checkForAppUpdate(manual = true, repoOverride = slug)
-                }
-            },
-            onFailure = { err ->
-                onResult(Result.failure(err))
-            }
-        )
-    }
-
     fun fetchGithubReleaseForAdmin(
         repoInput: String,
         onLoaded: (AppReleaseInfo) -> Unit
     ) {
+        if (!isAdmin) return
         if (_isFetchingGithubAdmin.value) return
         val normalized = GitHubReleaseClient.normalizeRepoSlug(repoInput)
         val slug = normalized.getOrElse { err ->
@@ -1055,9 +1020,6 @@ class MundiMainViewModel(
             result.fold(
                 onSuccess = { release ->
                     _githubLatestRelease.value = release
-                    if (githubUpdateRepo.value != slug) {
-                        prefs.saveGithubUpdateRepo(slug)
-                    }
                     _snackbarMessages.tryEmit("Release v${release.latestVersionName} cargado desde GitHub")
                     onLoaded(release)
                 },
@@ -1068,12 +1030,12 @@ class MundiMainViewModel(
         }
     }
 
-    fun checkForAppUpdate(manual: Boolean = true, repoOverride: String? = null) {
+    fun checkForAppUpdate(manual: Boolean = true) {
         if (_isCheckingUpdate.value) return
         viewModelScope.launch {
             _isCheckingUpdate.value = true
             val firestoreResult = repository.fetchAppReleaseOnce()
-            val repoSlug = (repoOverride ?: githubUpdateRepo.value).trim()
+            val repoSlug = githubUpdateRepo.value.trim()
             val githubResult = if (repoSlug.isNotEmpty()) {
                 GitHubReleaseClient.fetchLatestRelease(repoSlug)
             } else {
