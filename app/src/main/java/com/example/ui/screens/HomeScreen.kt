@@ -55,7 +55,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -72,6 +76,10 @@ import com.example.ui.components.CategoryPillRow
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.EstablishmentCard
 import com.example.ui.components.FoodVisualImage
+import com.example.ui.theme.MundiEmeraldDeep
+import com.example.ui.theme.MundiEmeraldPrimary
+import com.example.ui.theme.MundiMintLight
+import com.example.ui.theme.MundiSaffronSecondary
 import com.example.ui.components.MundiBrandHeader
 import com.example.ui.components.glassBorder
 import com.example.ui.components.glassTint
@@ -501,91 +509,115 @@ private fun PromotionHighlightCard(
 ) {
     Card(
         modifier = Modifier
-            .width(280.dp)
+            .width(300.dp)
             .clickable(onClick = onClick)
             .testTag("promo_card_${promotion.id}"),
         shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = glassTint()),
-        border = glassBorder(),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
     ) {
-        Column {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(112.dp)
-            ) {
-                FoodVisualImage(
-                    imageUrl = promotion.imageUrl,
-                    category = "Promociones",
-                    contentDescription = promotion.title,
-                    modifier = Modifier.fillMaxSize()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    brush = Brush.linearGradient(
+                        colors = listOf(MundiEmeraldPrimary, MundiEmeraldDeep)
+                    ),
+                    shape = MaterialTheme.shapes.extraLarge
                 )
-                Surface(
-                    color = MaterialTheme.colorScheme.tertiary,
-                    shape = RoundedCornerShape(50),
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.LocalOffer,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onTertiary,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = promotion.discountBadge,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onTertiary,
-                            fontWeight = FontWeight.Bold
-                        )
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "OFERTA DE HOY",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.75f),
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = promotion.establishmentName,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MundiMintLight,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = promotion.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = promotion.validUntilLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.70f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (promotion.promoPriceCop != null) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = Formatters.formatCop(promotion.promoPriceCop),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (promotion.originalPriceCop != null) {
+                                Text(
+                                    text = Formatters.formatCop(promotion.originalPriceCop),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.65f),
+                                    textDecoration = TextDecoration.LineThrough
+                                )
+                            }
+                        }
                     }
                 }
-            }
-            Column(modifier = Modifier.padding(12.dp)) {
-                Text(
-                    text = promotion.establishmentName,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = promotion.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = promotion.validUntilLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (promotion.promoPriceCop != null) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+
+                Box(contentAlignment = Alignment.TopEnd) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.16f)
                     ) {
-                        Text(
-                            text = Formatters.formatCop(promotion.promoPriceCop),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.tertiary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        if (promotion.originalPriceCop != null) {
+                        Box(modifier = Modifier.size(96.dp)) {
+                            FoodVisualImage(
+                                imageUrl = promotion.imageUrl,
+                                category = "Promociones",
+                                contentDescription = promotion.title,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = MundiSaffronSecondary,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .padding(2.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Text(
-                                text = Formatters.formatCop(promotion.originalPriceCop),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textDecoration = TextDecoration.LineThrough
+                                text = promotion.discountBadge,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }

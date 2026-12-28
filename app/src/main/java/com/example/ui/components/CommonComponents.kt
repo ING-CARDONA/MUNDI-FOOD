@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -299,47 +300,70 @@ fun CategoryPillRow(
         item {
             Surface(
                 onClick = { onSelectCategory(null) },
-                shape = RoundedCornerShape(50),
-                color = if (selectedCategory == null) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                else Color.White.copy(alpha = 0.55f),
+                shape = RoundedCornerShape(16.dp),
+                color = if (selectedCategory == null) MaterialTheme.colorScheme.primary
+                else glassTint(),
                 border = glassBorder(),
                 modifier = Modifier.testTag("category_chip_all")
             ) {
-                Text(
-                    text = "Todas",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (selectedCategory == null) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selectedCategory == null) Color.White.copy(alpha = 0.22f)
+                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                    ) {
+                        Icon(
+                            imageVector = categoryIcon("Todas"),
+                            contentDescription = null,
+                            tint = if (selectedCategory == null) Color.White
+                            else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(5.dp).size(15.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(7.dp))
+                    Text(
+                        text = "Todas",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selectedCategory == null) Color.White
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
         items(GastronomyCategory.entries) { cat ->
             val selected = selectedCategory == cat.label
             Surface(
                 onClick = { onSelectCategory(if (selected) null else cat.label) },
-                shape = RoundedCornerShape(50),
-                color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                else Color.White.copy(alpha = 0.55f),
+                shape = RoundedCornerShape(16.dp),
+                color = if (selected) MaterialTheme.colorScheme.primary else glassTint(),
                 border = glassBorder(),
                 modifier = Modifier.testTag("category_chip_${cat.name.lowercase()}")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = categoryIcon(cat.label),
-                        contentDescription = null,
-                        tint = if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) Color.White.copy(alpha = 0.22f)
+                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                    ) {
+                        Icon(
+                            imageVector = categoryIcon(cat.label),
+                            contentDescription = null,
+                            tint = if (selected) Color.White
+                            else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(5.dp).size(15.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(7.dp))
                     Text(
                         text = cat.label,
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) MaterialTheme.colorScheme.primary
+                        color = if (selected) Color.White
                         else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -560,13 +584,17 @@ fun EstablishmentCard(
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "Promedio ${Formatters.formatCop(establishment.averagePriceCop)}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (establishment.supportsReservations) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -581,6 +609,24 @@ fun EstablishmentCard(
                                 text = "Reservas",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .testTag("open_card_btn_${establishment.id}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.ChevronRight,
+                                contentDescription = "Ver ${establishment.name}",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }

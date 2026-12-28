@@ -58,11 +58,12 @@ private val DarkColorScheme = darkColorScheme(
     onError = Color(0xFF690005)
 )
 
+/** Soft kit-style radii: 14dp buttons/chips, 16dp inputs, 20dp cards, 26dp sheets. */
 val MundiShapes = Shapes(
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(30.dp)
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(26.dp)
 )
 
 @Composable

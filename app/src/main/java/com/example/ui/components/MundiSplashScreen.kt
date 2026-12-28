@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -88,6 +90,45 @@ fun MundiSplashScreen() {
             .padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
+        // Organic waves, as in the reference kit (adapted to the ARCUS mint palette).
+        // Declared before the content so they render behind it.
+        Canvas(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(190.dp)
+        ) {
+            val waveColor = if (dark) MundiEmeraldBright.copy(alpha = 0.16f)
+            else MundiMintLight.copy(alpha = 0.85f)
+            val waveColorSoft = if (dark) MundiEmeraldBright.copy(alpha = 0.10f)
+            else MundiMintLight.copy(alpha = 0.45f)
+            val height = size.height
+            val width = size.width
+
+            drawPath(
+                path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(0f, height * 0.55f)
+                    cubicTo(width * 0.22f, height * 0.30f, width * 0.42f, height * 0.78f, width * 0.62f, height * 0.58f)
+                    cubicTo(width * 0.82f, height * 0.38f, width * 0.92f, height * 0.62f, width, height * 0.48f)
+                    lineTo(width, height)
+                    lineTo(0f, height)
+                    close()
+                },
+                color = waveColorSoft
+            )
+            drawPath(
+                path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(0f, height * 0.78f)
+                    cubicTo(width * 0.25f, height * 0.58f, width * 0.45f, height * 0.96f, width * 0.70f, height * 0.76f)
+                    cubicTo(width * 0.86f, height * 0.64f, width * 0.94f, height * 0.86f, width, height * 0.74f)
+                    lineTo(width, height)
+                    lineTo(0f, height)
+                    close()
+                },
+                color = waveColor
+            )
+        }
+
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
